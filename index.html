@@ -140,6 +140,7 @@
             <option value="Matrix Switchers">Matrix Switchers &amp; Presentation Switchers</option>
             <option value="AVoIP">AVoIP Encoders / Decoders</option>
             <option value="Network Switches">AV Network Switches</option>
+            <option value="Midspan Injectors">Midspan PoE Injectors</option>
             <option value="DSPs">Audio DSPs &amp; Conferencing Processors</option>
             <option value="PTZ Cameras">PTZ &amp; Auto-Tracking Cameras</option>
             <option value="Amplifiers">Commercial Power Amplifiers</option>
@@ -517,6 +518,34 @@
         summary: 'Managed 10G AV switch with 24 10GBASE-T ports, four 25G SFP28 uplinks and NETGEAR AV profiles.'
       },
       // ==================== EXTRON ====================
+      // ==================== MIDSPAN INJECTORS ====================
+      {
+        id: 'poe-01', manufacturer: 'Extron', model: 'XTP PI 100', category: 'Midspan Injectors',
+        hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: 'Single-port 802.3af PoE Midspan Injector',
+        transports: ['AVoIP_1G'], usbKvm: [], audioProtocols: [], physicalAudio: [],
+        audioSummary: 'PoE power and data injection', control: [], formFactor: 'SURFACE', rackUnits: 0, formLabel: 'Desktop / Wall Mount',
+        power: ['INTERNAL_AC'], powerLabel: '100-240V AC',
+        specialties: { poeStandard: 'IEEE 802.3af', poeBudget: '15.4 W', dataRate: '10/100/1000 Mbps' },
+        summary: 'Compact single-port PoE midspan injector for powering compatible Extron endpoints over twisted-pair Ethernet.'
+      },
+      {
+        id: 'poe-02', manufacturer: 'Crestron', model: 'PWE-4803RU', category: 'Midspan Injectors',
+        hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: 'Single-port 802.3af PoE Midspan Injector',
+        transports: ['AVoIP_1G'], usbKvm: [], audioProtocols: [], physicalAudio: [],
+        audioSummary: 'PoE power and data injection', control: [], formFactor: 'SURFACE', rackUnits: 0, formLabel: 'Compact Desktop',
+        power: ['INTERNAL_AC'], powerLabel: '100-240V AC',
+        specialties: { poeStandard: 'IEEE 802.3af', poeBudget: '15.4 W', dataRate: '10/100/1000 Mbps' },
+        summary: 'Single-port PoE injector that adds 48V DC power to Ethernet data for compatible Crestron network devices.'
+      },
+      {
+        id: 'poe-03', manufacturer: 'Extron', model: 'XTP PI 1000', category: 'Midspan Injectors',
+        hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: 'Single-port 802.3at PoE+ Midspan Injector',
+        transports: ['AVoIP_1G', 'AVoIP_10G'], usbKvm: [], audioProtocols: [], physicalAudio: [],
+        audioSummary: 'PoE+ power and data injection', control: [], formFactor: 'SURFACE', rackUnits: 0, formLabel: 'Desktop / Wall Mount',
+        power: ['INTERNAL_AC'], powerLabel: '100-240V AC',
+        specialties: { poeStandard: 'IEEE 802.3at', poeBudget: '30 W', dataRate: '10/100/1000 Mbps' },
+        summary: 'Single-port PoE+ midspan injector for powering higher-wattage AV-over-IP endpoints over standard Ethernet cabling.'
+      },
       {
         id: 'ext-01', manufacturer: 'Extron', model: 'DXP 1616 HD 4K PLUS', category: 'Matrix Switchers',
         hdmiIn: 16, hdmiOut: 16, resolutionTier: '4K60_444', resolutionLabel: '4K/60 4:4:4 (18Gbps)',

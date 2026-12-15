@@ -139,6 +139,7 @@
             <option value="ALL">All Equipment Categories</option>
             <option value="Matrix Switchers">Matrix Switchers &amp; Presentation Switchers</option>
             <option value="AVoIP">AVoIP Encoders / Decoders</option>
+            <option value="Network Switches">AV Network Switches</option>
             <option value="DSPs">Audio DSPs &amp; Conferencing Processors</option>
             <option value="PTZ Cameras">PTZ &amp; Auto-Tracking Cameras</option>
             <option value="Amplifiers">Commercial Power Amplifiers</option>
@@ -484,6 +485,37 @@
     // Strictly core hardware — no standalone cables, mounts, or blank plates.
     // =========================================================================
     const AV_EQUIPMENT_DB = [
+      // ==================== AV NETWORK SWITCHES ====================
+      {
+        id: 'net-01', manufacturer: 'NETGEAR', model: 'M4250-10G2XF-PoE+', category: 'Network Switches',
+        hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '8x 1G PoE+ + 2x 10G SFP+ Managed AV Switch',
+        transports: ['AVoIP_1G', 'AVoIP_10G'], usbKvm: [], audioProtocols: ['AES67'],
+        physicalAudio: [], audioSummary: 'Managed AV-over-IP network switch',
+        control: ['Web UI', 'SNMP'], formFactor: '1RU', rackUnits: 1, formLabel: '1RU Rackmount',
+        power: ['INTERNAL_AC'], powerLabel: 'Internal AC',
+        specialties: { poeStandard: 'IEEE 802.3at', uplinks: '2x 10G SFP+' },
+        summary: 'Managed AV switch with NETGEAR IGMP Plus, AV profiles, eight PoE+ ports and dual 10G SFP+ uplinks.'
+      },
+      {
+        id: 'net-02', manufacturer: 'NETGEAR', model: 'M4250-26G4XF-PoE+', category: 'Network Switches',
+        hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '24x 1G PoE+ + 4x 10G SFP+ Managed AV Switch',
+        transports: ['AVoIP_1G', 'AVoIP_10G'], usbKvm: [], audioProtocols: ['AES67'],
+        physicalAudio: [], audioSummary: 'Managed AV-over-IP network switch',
+        control: ['Web UI', 'SNMP'], formFactor: '1RU', rackUnits: 1, formLabel: '1RU Rackmount',
+        power: ['INTERNAL_AC'], powerLabel: 'Internal AC',
+        specialties: { poeStandard: 'IEEE 802.3at', uplinks: '4x 10G SFP+' },
+        summary: 'Managed AV switch with NETGEAR IGMP Plus, AV profiles, 24 PoE+ ports and four 10G SFP+ uplinks.'
+      },
+      {
+        id: 'net-03', manufacturer: 'NETGEAR', model: 'M4350-24X4V', category: 'Network Switches',
+        hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '24x 10GBASE-T + 4x 25G SFP28 Managed AV Switch',
+        transports: ['AVoIP_10G'], usbKvm: [], audioProtocols: ['AES67'],
+        physicalAudio: [], audioSummary: 'Managed 10G AV-over-IP network switch',
+        control: ['Web UI', 'SNMP'], formFactor: '1RU', rackUnits: 1, formLabel: '1RU Rackmount',
+        power: ['INTERNAL_AC', 'REDUNDANT_PSU'], powerLabel: 'Internal AC with redundant PSU option',
+        specialties: { uplinks: '4x 25G SFP28' },
+        summary: 'Managed 10G AV switch with 24 10GBASE-T ports, four 25G SFP28 uplinks and NETGEAR AV profiles.'
+      },
       // ==================== EXTRON ====================
       {
         id: 'ext-01', manufacturer: 'Extron', model: 'DXP 1616 HD 4K PLUS', category: 'Matrix Switchers',

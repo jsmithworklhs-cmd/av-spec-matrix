@@ -487,6 +487,31 @@
     // =========================================================================
     const AV_EQUIPMENT_DB = [
       // ==================== AV NETWORK SWITCHES ====================
+      // ==================== LIGHTWARE ====================
+      {
+        id: 'lwe-01', manufacturer: 'Lightware', model: 'MMX6x2-HT400', category: 'Matrix Switchers',
+        hdmiIn: 6, hdmiOut: 2, resolutionTier: '4K60_444', resolutionLabel: '4K/60 4:4:4 (18Gbps) HDMI matrix switcher',
+        transports: ['HDMI', 'USB-C'], usbKvm: [], audioProtocols: [], physicalAudio: ['ANALOG_2PLUS'],
+        audioSummary: 'Analog audio de-embedding', control: ['RS232', 'TCP/IP', 'IR'], formFactor: '1RU', rackUnits: 1, formLabel: '1RU Rackmount',
+        power: ['INTERNAL_AC'], powerLabel: 'Internal AC', specialties: { seamless: false, hdcp23: true },
+        summary: 'Compact 6x2 HDMI matrix switcher supporting 18Gbps 4K60 video, USB-C connectivity, audio de-embedding and professional control.'
+      },
+      {
+        id: 'lwe-02', manufacturer: 'Lightware', model: 'UBEX-HPX-TX100', category: 'AVoIP',
+        hdmiIn: 1, hdmiOut: 0, resolutionTier: '4K60_444', resolutionLabel: '4K/60 4:4:4 AV-over-IP Encoder',
+        transports: ['HDMI', 'AVoIP_10G'], usbKvm: ['USB_HOST_SWITCH'], audioProtocols: [], physicalAudio: [],
+        audioSummary: 'Embedded HDMI audio', control: ['TCP/IP', 'RS232'], formFactor: 'HALF_RACK', rackUnits: 1, formLabel: 'Half-Rack / Surface Mount',
+        power: ['INTERNAL_AC'], powerLabel: 'External DC power supply', specialties: { avoipRole: 'Encoder', avoipBandwidth: '10GbE', hdcp23: true },
+        summary: 'UBEX 10GbE AV-over-IP transmitter for distributing 4K60 HDMI video with USB and control over a managed network.'
+      },
+      {
+        id: 'lwe-03', manufacturer: 'Lightware', model: 'UBEX-HPX-RX100', category: 'AVoIP',
+        hdmiIn: 0, hdmiOut: 1, resolutionTier: '4K60_444', resolutionLabel: '4K/60 4:4:4 AV-over-IP Decoder',
+        transports: ['HDMI', 'AVoIP_10G'], usbKvm: ['USB_HOST_SWITCH'], audioProtocols: [], physicalAudio: [],
+        audioSummary: 'De-embedded HDMI audio', control: ['TCP/IP', 'RS232'], formFactor: 'HALF_RACK', rackUnits: 1, formLabel: 'Half-Rack / Surface Mount',
+        power: ['INTERNAL_AC'], powerLabel: 'External DC power supply', specialties: { avoipRole: 'Decoder', avoipBandwidth: '10GbE', hdcp23: true },
+        summary: 'UBEX 10GbE AV-over-IP receiver for decoding 4K60 HDMI video with USB and control at the display endpoint.'
+      },
       {
         id: 'net-01', manufacturer: 'NETGEAR', model: 'M4250-10G2XF-PoE+', category: 'Network Switches',
         hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '8x 1G PoE+ + 2x 10G SFP+ Managed AV Switch',

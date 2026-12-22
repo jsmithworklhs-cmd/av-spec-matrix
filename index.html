@@ -535,8 +535,34 @@
     // COMMERCIAL AV CORE HARDWARE DATABASE
     // Strictly core hardware — no standalone cables, mounts, or blank plates.
     // =========================================================================
+    // Primary ports exclude separate uplinks and auxiliary copper ports.
+    // For all-10G fabrics the ports are shared between endpoints and uplinks.
+    function netgear(id, model, sku, ports, speed, uplinks, uplinkSpeed, poe, extra = 0, fiber = 0) {
+      const copper = ports - fiber;
+      const media = fiber === ports ? 'Fiber' : fiber ? 'Mixed' : 'Copper';
+      const layout = [
+        copper && `${copper} × ${speed}G RJ45`,
+        fiber && `${fiber} × 10G SFP+`,
+        extra && `${extra} × 1G RJ45`
+      ].filter(Boolean).join(' + ');
+      const link = uplinks ? `${uplinks} × ${uplinkSpeed}G ${({1:'SFP',10:'SFP+',25:'SFP28'})[uplinkSpeed]}`
+        : 'Shared 10G ports';
+      const poeLabel = poe === 'None' ? 'No PoE output' : poe === 'Unlisted' ? 'PoE output unverified' : `${copper} × ${poe}`;
+      return {
+        id, manufacturer:'NETGEAR', category:'Network Switches', model, sku, media,
+        accessPorts:ports, portGbps:speed, uplinkGbps:uplinkSpeed, poe,
+        hdmiIn:0, hdmiOut:0, resolutionTier:'NETWORK', resolutionLabel:layout,
+        transports:[...(speed < 10 ? ['AVoIP_1G'] : []), ...(uplinkSpeed >= 10 ? ['AVoIP_10G'] : [])],
+        usbKvm:[], audioProtocols:[], physicalAudio:[], audioSummary:poeLabel,
+        control:['Web UI','SNMP'], formFactor:'1RU', rackUnits:1, formLabel:'1RU rack space',
+        power:['INTERNAL_AC'], powerLabel:'AC supply · ' + poeLabel,
+        specialties:{uplinks:link, poeStandard:poe},
+        summary:`${sku ? sku + ' · ' : ''}Managed ${media.toLowerCase()} switch · ${layout} · ${link}`
+      };
+    }
+
     const AV_EQUIPMENT_DB = [
-      // ==================== AV NETWORK SWITCHES ====================
+
       // ==================== LIGHTWARE ====================
       {
         id: 'lwe-04', manufacturer: 'Lightware', model: 'UCX-4x3-HCM40', category: 'Matrix Switchers',
@@ -570,37 +596,34 @@
         power: ['INTERNAL_AC'], powerLabel: 'External DC power supply', specialties: { avoipRole: 'Decoder', avoipBandwidth: '10GbE', hdcp23: true },
         summary: 'UBEX 10GbE AV-over-IP receiver for decoding 4K60 HDMI video with USB and control at the display endpoint.'
       },
-      {
-        id: 'net-01', manufacturer: 'NETGEAR', model: 'M4250-10G2XF-PoE+', accessPorts: 8, uplinkGbps: 10, category: 'Network Switches',
-        hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '8x 1G PoE+ + 2x 10G SFP+ Managed AV Switch',
-        transports: ['AVoIP_1G', 'AVoIP_10G'], usbKvm: [], audioProtocols: ['AES67'],
-        physicalAudio: [], audioSummary: 'Managed AV-over-IP network switch',
-        control: ['Web UI', 'SNMP'], formFactor: '1RU', rackUnits: 1, formLabel: '1RU Rackmount',
-        power: ['INTERNAL_AC'], powerLabel: 'Internal AC',
-        specialties: { poeStandard: 'IEEE 802.3at', uplinks: '2x 10G SFP+' },
-        summary: 'Managed AV switch with NETGEAR IGMP Plus, AV profiles, eight PoE+ ports and dual 10G SFP+ uplinks.'
-      },
-      {
-        id: 'net-02', manufacturer: 'NETGEAR', model: 'M4250-26G4XF-PoE+', accessPorts: 24, uplinkGbps: 10, category: 'Network Switches',
-        hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '24x 1G PoE+ + 4x 10G SFP+ Managed AV Switch',
-        transports: ['AVoIP_1G', 'AVoIP_10G'], usbKvm: [], audioProtocols: ['AES67'],
-        physicalAudio: [], audioSummary: 'Managed AV-over-IP network switch',
-        control: ['Web UI', 'SNMP'], formFactor: '1RU', rackUnits: 1, formLabel: '1RU Rackmount',
-        power: ['INTERNAL_AC'], powerLabel: 'Internal AC',
-        specialties: { poeStandard: 'IEEE 802.3at', uplinks: '4x 10G SFP+' },
-        summary: 'Managed AV switch with NETGEAR IGMP Plus, AV profiles, 24 PoE+ ports and four 10G SFP+ uplinks.'
-      },
-      {
-        id: 'net-03', manufacturer: 'NETGEAR', model: 'M4350-24X4V', accessPorts: 24, uplinkGbps: 25, category: 'Network Switches',
-        hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '24x 10GBASE-T + 4x 25G SFP28 Managed AV Switch',
-        transports: ['AVoIP_10G'], usbKvm: [], audioProtocols: ['AES67'],
-        physicalAudio: [], audioSummary: 'Managed 10G AV-over-IP network switch',
-        control: ['Web UI', 'SNMP'], formFactor: '1RU', rackUnits: 1, formLabel: '1RU Rackmount',
-        power: ['INTERNAL_AC', 'REDUNDANT_PSU'], powerLabel: 'Internal AC with redundant PSU option',
-        specialties: { uplinks: '4x 25G SFP28' },
-        summary: 'Managed 10G AV switch with 24 10GBASE-T ports, four 25G SFP28 uplinks and NETGEAR AV profiles.'
-      },
-      // ==================== EXTRON ====================
+      // ==================== NETGEAR ====================
+      // ID, model, SKU, primary count/rate, uplink count/rate, PoE, extra RJ45, primary SFP+
+      netgear('net-04','M4250-9G1F-PoE+', 'GSM4210P', 8,1,1,1,'PoE+',1),
+      netgear('net-05','M4250-10G2F-PoE+', 'GSM4212P', 8,1,2,1,'PoE+',2),
+      netgear('net-01','M4250-10G2XF-PoE+', 'GSM4212PX', 8,1,2,10,'PoE+',2),
+      netgear('net-06','M4250-10G2XF-PoE++', 'GSM4212UX', 8,1,2,10,'PoE++',2),
+      netgear('net-07','M4250-26G4F-PoE+', 'GSM4230P', 24,1,4,1,'PoE+',2),
+      netgear('net-02','M4250-26G4XF-PoE+', 'GSM4230PX', 24,1,4,10,'PoE+',2),
+      netgear('net-08','M4250-26G4XF-PoE++', 'GSM4230UP', 24,1,4,10,'PoE++',2),
+      netgear('net-09','M4250-40G8F-PoE+', 'GSM4248P', 40,1,8,1,'PoE+'),
+      netgear('net-10','M4250-40G8XF-PoE+', 'GSM4248PX', 40,1,8,10,'PoE+'),
+      netgear('net-11','M4250-40G8XF-PoE++', 'GSM4248UX', 40,1,8,10,'PoE++'),
+      netgear('net-12','M4250-12M2XF', 'MSM4214X', 12,2.5,2,10,'None'),
+      netgear('net-13','M4250-16XF', 'XSM4216F', 16,10,0,10,'None',0,16),
+
+      netgear('net-14','M4300-8X8F', 'XSM4316S', 16,10,0,10,'None',0,8),
+      netgear('net-15','M4300-12X12F', 'XSM4324S', 24,10,0,10,'None',0,12),
+      netgear('net-16','M4300-24X24F', 'XSM4348S', 48,10,0,10,'None',0,24),
+      netgear('net-17','M4300-24X', 'XSM4324CS', 24,10,0,10,'None'),
+      netgear('net-18','M4300-48X', 'XSM4348CS', 48,10,0,10,'None'),
+
+      netgear('net-19','M4350-24G4XF', 'GSM4328', 24,1,4,10,'None'),
+      netgear('net-20','M4350-24G4XF-PoE+', 'GSM4328P', 24,1,4,10,'PoE+'),
+      netgear('net-21','M4350-48G4XF', 'GSM4352', 48,1,4,10,'None'),
+      netgear('net-22','M4350-48G4XF-PoE+', 'GSM4352P', 48,1,4,10,'PoE+'),
+      netgear('net-03','M4350-24X4V', 'XSM4328CV', 24,10,4,25,'PoE++'),
+      netgear('net-23','M4350-24F4V', 'XSM4328FV', 24,10,4,25,'None',0,24),
+
       // ==================== MIDSPAN INJECTORS ====================
       {
         id: 'poe-01', manufacturer: 'Extron', model: 'XTP PI 100', category: 'Midspan Injectors',
@@ -4638,12 +4661,12 @@
     // Category-Specific Adaptive Filter Configurations
     const CATEGORY_DYNAMIC_CONFIG = {
       'Network Switches': [
-        { key: 'minPorts', label: 'Minimum access ports', options: [
-          {value:'0', text:'Any port count'}, {value:'8', text:'8+ ports'}, {value:'24', text:'24+ ports'}
-        ] },
-        { key: 'minUplink', label: 'Minimum uplink speed', options: [
-          {value:'0', text:'Any speed'}, {value:'10', text:'10 Gbps or faster'}, {value:'25', text:'25 Gbps or faster'}
-        ] }
+        { key:'series', label:'NETGEAR series', options:['ALL','M4250','M4300','M4350'].map(value => ({value,text:value === 'ALL' ? 'All series' : value})) },
+        { key:'minPorts', label:'Minimum primary ports', options:[0,8,12,16,24,40,48].map(n => ({value:String(n),text:n ? n+'+ ports' : 'Any port count'})) },
+        { key:'portGbps', label:'Primary port speed', options:[0,1,2.5,10].map(n => ({value:String(n),text:n ? n+' Gbps' : 'Any speed'})) },
+        { key:'media', label:'Primary port type', options:['ALL','Copper','Fiber','Mixed'].map(value => ({value,text:value === 'ALL' ? 'Any port type' : value})) },
+        { key:'poe', label:'PoE output', options:['ALL','PoE+','PoE++','None'].map(value => ({value,text:value === 'ALL' ? 'Any PoE output' : value})) },
+        { key:'minUplink', label:'Minimum uplink speed', options:[0,1,10,25].map(n => ({value:String(n),text:n ? n+' Gbps or faster' : 'Any speed'})) }
       ],
       'Midspan Injectors': [
         { key: 'minInjection', label: 'Minimum PoE output', options: [
@@ -4865,7 +4888,7 @@
     const compact = text => String(text).toLowerCase().replace(/[^a-z0-9+]/g, '');
     const searchIndex = AV_EQUIPMENT_DB.map(item => ({
       item, model: compact(item.model), brand: compact(item.manufacturer),
-      fields: [item.category, item.resolutionLabel, item.audioSummary, item.formLabel,
+      fields: [item.sku || "", item.category, item.resolutionLabel, item.audioSummary, item.formLabel,
         item.powerLabel, item.summary, ...item.transports, ...item.audioProtocols,
         ...item.control, ...item.usbKvm, ...item.physicalAudio,
         ...Object.values(item.specialties || {}).filter(v => typeof v === 'string')].map(compact)
@@ -4883,7 +4906,7 @@
       if (whole && searchIndex.some(r => r.model === whole)) {
         return [{label: query, raw: query, score: r => r.model === whole ? 100 : 0}];
       }
-      const pattern = /\b(\d+)\+?\s*[- ]?(aec(?: channels?)?|(?:hdmi\s*)?(?:inputs?|outputs?)|x(?:\s+optical)?\s+zoom|ports?|g(?:be)?\s+uplinks?|inches?|w(?:atts?)?)\b|(?:managed|network)\s+switch\b|dual[ -]screen|usb[ -]?c\b|[^\s,]+/gi;
+      const pattern = /\b(\d+)\+?\s*[- ]?(aec(?: channels?)?|(?:hdmi\s*)?(?:inputs?|outputs?)|x(?:\s+optical)?\s+zoom|ports?|g(?:be|bps)?\s+uplinks?|inches?|w(?:atts?)?)\b|(?:managed|network)\s+switch\b|dual[ -]screen|usb[ -]?c\b|[^\s,]+/gi;
       for (const [raw, number, unit] of query.matchAll(pattern)) {
         const key = compact(raw);
         const requireMatch = (label, test) => terms.push({raw, label, score: r => test(r.item) ? 1 : 0});
@@ -4915,8 +4938,11 @@
           requireMatch('USB-C', i => i.transports.includes('USB-C'));
         } else if (key === 'ndi') {
           requireMatch('NDI', i => i.specialties?.ndiSupport || i.transports.includes('NDI'));
+        } else if (/^(1|2\.5|10|25)g(be|bps)?$/i.test(raw) && /\b(netgear|switch(?:es)?|m4[23]\d0)\b/i.test(query)) {
+          const speed = parseFloat(raw);
+          requireMatch(speed + ' Gbps primary ports', i => i.portGbps === speed);
         } else if (key === 'poe') {
-          requireMatch('PoE powered', i => i.power.some(p => p.startsWith('POE')));
+          requireMatch('PoE', i => i.poe?.startsWith('PoE') || i.power.some(p => p.startsWith('POE')));
         } else if (key === 'byod') {
           requireMatch('BYOD · USB-C video or wireless presentation', i =>
             i.transports.includes('USB-C') || i.category === 'Wireless Presentation');
@@ -4958,6 +4984,8 @@
         const spec = item.specialties || {};
         for (const [key, val] of Object.entries(dyn)) {
           if (!val || val === 'ALL' || val === '0') continue;
+          if (key === 'series' && !item.model.startsWith(val + '-')) return false;
+          if (['media','poe','portGbps'].includes(key) && String(item[key]) !== val) return false;
           if (key === 'minPorts' && !(item.accessPorts >= Number(val))) return false;
           if (key === 'minUplink' && !(item.uplinkGbps >= Number(val))) return false;
           if (key === 'minInjection' && !(parseFloat(spec.poeBudget) >= Number(val))) return false;
@@ -5030,6 +5058,8 @@
     }
 
     function generateChassisSvg(item) {
+      if (item.accessPorts) return `<div class="text-sm font-mono text-sky-300">${item.resolutionLabel}</div>
+        <div class="text-xs text-slate-300">Uplink · ${item.specialties.uplinks}</div>`;
       const inCount = Math.min(item.hdmiIn, 16);
       const outCount = Math.min(item.hdmiOut, 16);
       const isCamera = item.category === 'PTZ Cameras';
@@ -5097,7 +5127,8 @@
       category:'Category', hdmiIn:'HDMI inputs', hdmiOut:'HDMI outputs', resolutionTier:'Video tier',
       transports:'Interfaces', usbKvm:'USB / KVM', audioProtocols:'Audio protocols', physicalAudio:'Audio I/O',
       control:'Control', power:'Power options', formFactor:'Format', rackUnits:'Rack units',
-      accessPorts:'Access ports', uplinkGbps:'Uplink (Gbps)', seamless:'Seamless switching', hdcp23:'HDCP 2.3',
+      sku:'Part number', media:'Primary type', portGbps:'Port speed (Gbps)',
+      accessPorts:'Primary ports', uplinkGbps:'Uplink (Gbps)', seamless:'Seamless switching', hdcp23:'HDCP 2.3',
       dualScreen:'Dual screen', usbCPower:'USB-C delivery', avoipRole:'AVoIP role', avoipBandwidth:'Network speed',
       poeStandard:'PoE standard', uplinks:'Uplinks', poeBudget:'PoE budget', dataRate:'Data rate',
       multiview:'Multiview', aecChannels:'AEC channels', danteChannels:'Dante channels',
@@ -5300,6 +5331,11 @@
                 </div>
 
                 ${generateChassisSvg(item)}
+                ${item.accessPorts ? `<div class="grid grid-cols-3 gap-2 text-center text-xs text-slate-300">
+                  <div>Primary ports<br><strong>${item.accessPorts}</strong></div>
+                  <div>Port speed<br><strong>${item.portGbps} Gbps</strong></div>
+                  <div>Uplink<br><strong>${item.uplinkGbps} Gbps</strong></div>
+                </div>` : `
 
                 <div class="grid grid-cols-3 gap-2 text-center">
                   <div class="bg-slate-900/90 border border-slate-800 rounded-xl py-1.5 px-2">
@@ -5316,10 +5352,11 @@
                   </div>
                 </div>
 
-                <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">${item.summary}</p>
+                `}
+                <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">${item.accessPorts ? item.sku + ' · ' + item.media + ' managed switch' : item.summary}</p>
 
                 <div class="text-[11px] text-emerald-300/90 bg-emerald-950/30 border border-emerald-800/40 rounded-lg px-2.5 py-1.5">
-                  <span class="font-semibold">Audio:</span> ${item.audioSummary}
+                  <span class="font-semibold">${item.accessPorts ? 'Power' : 'Audio'}:</span> ${item.audioSummary}
                 </div>
 
                 <div class="flex flex-wrap gap-1.5">
@@ -5354,7 +5391,7 @@
               </td>
               <td class="py-3 px-3 text-xs text-slate-300">${item.category}</td>
               <td class="py-3 px-3 text-center font-mono font-bold">
-                <span class="text-sky-400">${item.hdmiIn}</span> <span class="text-slate-600">/</span> <span class="text-cyan-400">${item.hdmiOut}</span>
+                ${item.accessPorts ? '—' : `<span class="text-sky-400">${item.hdmiIn}</span> <span class="text-slate-600">/</span> <span class="text-cyan-400">${item.hdmiOut}</span>`}
               </td>
               <td class="py-3 px-3 text-xs">
                 <div class="text-slate-200 font-medium">${item.resolutionLabel}</div>
@@ -5458,13 +5495,24 @@
       els.modalCategoryBadge.textContent = item.category;
       els.modalModelTitle.textContent = item.model;
       els.modalSummary.textContent = item.summary;
+      if (item.sku && item.manufacturer === 'NETGEAR') {
+        const support = document.createElement('a');
+        support.href = 'https://www.netgear.com/support/product/' + item.sku.toLowerCase() + '/';
+        support.target = '_blank';
+        support.rel = 'noopener noreferrer';
+        support.className = 'text-sky-400 underline';
+        support.textContent = 'Check ' + item.sku + ' on NETGEAR Support';
+        els.modalSummary.append(document.createElement('br'), 'Verify ports, power budget and PSU options before ordering. ', support);
+      }
       els.modalChassisSvg.innerHTML = generateChassisSvg(item);
-      els.modalHdmiIn.textContent = item.hdmiIn;
-      els.modalHdmiOut.textContent = item.hdmiOut;
+      els.modalHdmiIn.previousElementSibling.textContent = item.accessPorts ? 'Primary ports' : 'HDMI Inputs';
+      els.modalHdmiOut.previousElementSibling.textContent = item.accessPorts ? 'Port speed' : 'HDMI Outputs';
+      els.modalHdmiIn.textContent = item.accessPorts || item.hdmiIn;
+      els.modalHdmiOut.textContent = item.accessPorts ? item.portGbps + 'G' : item.hdmiOut;
       els.modalRackUnits.textContent = item.formLabel;
       els.modalVideoSpec.textContent = item.resolutionLabel;
       els.modalVideoPorts.textContent = `Signal Interfaces: ${(item.transports || []).join(', ') || 'Audio / Control Only'}`;
-      els.modalAudioPorts.textContent = `${item.audioSummary} | Protocols: ${(item.audioProtocols || []).join(', ') || 'Embedded / Analog'}`;
+      els.modalAudioPorts.textContent = item.accessPorts ? item.audioSummary : `${item.audioSummary} | Protocols: ${(item.audioProtocols || []).join(', ') || 'Embedded / Analog'}`;
       els.modalUsbPorts.textContent = `USB / KVM: ${(item.usbKvm || []).join(', ') || 'None'}`;
       els.modalControlPorts.textContent = `Control I/O: ${(item.control || []).join(', ') || 'Ethernet / Web UI'}`;
       els.modalPowerSpec.textContent = item.powerLabel;
@@ -5534,7 +5582,7 @@
             <div class="min-w-0">
               <div class="text-[11px] font-bold text-sky-400">${item.manufacturer}</div>
               <div class="text-xs font-semibold text-white truncate">${item.model}</div>
-              <div class="text-[11px] text-slate-400 font-mono">${item.rackUnits > 0 ? item.rackUnits + 'RU' : 'Non-Rack'} • HDMI ${item.hdmiIn}x${item.hdmiOut}</div>
+              <div class="text-[11px] text-slate-400 font-mono">${item.rackUnits > 0 ? item.rackUnits + 'RU' : 'Non-Rack'} • ${item.accessPorts ? item.sku : `HDMI ${item.hdmiIn}x${item.hdmiOut}`}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
               <button type="button" data-bom-dec="${item.id}" class="w-7 h-7 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-bold cursor-pointer">-</button>
@@ -5573,7 +5621,7 @@
       state.bom.forEach(entry => {
         const item = AV_EQUIPMENT_DB.find(i => i.id === entry.id);
         if (item) {
-          lines.push(`${entry.qty}x ${item.manufacturer} ${item.model} [${item.category}] — HDMI ${item.hdmiIn}in/${item.hdmiOut}out | ${item.formLabel}`);
+          lines.push(`${entry.qty}x ${item.manufacturer} ${item.model} [${item.category}] — ${item.accessPorts ? item.sku : `HDMI ${item.hdmiIn}in/${item.hdmiOut}out`} | ${item.formLabel}`);
         }
       });
       const textArea = document.createElement('textarea');

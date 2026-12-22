@@ -59,6 +59,33 @@
       #filterControlPanel[data-collapsed] :is(div:has(> #filterHdmiIn), div:has(> #filterHdmiOut), #dynamicCategoryBar) { display: none; }
       #filterControlPanel button { min-height: 42px; }
     }
+    #toast { pointer-events:none; }
+    body:has(#compareTray:not([hidden])) #toast { bottom: 78px; }
+    .pick, #comparison button, #compareTray button, #findAlternatives {
+      cursor:pointer; font-size:12px; font-weight:600; color:#7dd3fc; padding:8px;
+      border-radius:9px; background:#0c2338; border:1px solid #164563;
+    }
+    .pick[aria-pressed=true], #comparison .pick[aria-pressed=true] { color:#6ee7b7; background:#073732; }
+    #compareTray { position:sticky; bottom:12px; margin:1rem auto; width:fit-content; z-index:20;
+      background:#111827; border:1px solid #334155; border-radius:14px; padding:6px; box-shadow:0 6px 30px #0009; }
+    #compareTray button:first-child { background:#0369a1; color:white; }
+    #comparison { width:min(1120px,96vw); margin:auto; background:#0f172a; color:#e2e8f0;
+      border:1px solid #334155; border-radius:16px; padding:16px; font-size:13px; }
+    #comparison::backdrop { background:#020617cc; }
+    #comparison header { display:flex; align-items:center; justify-content:space-between; }
+    #comparison h2 { font-size:18px; font-weight:700; }
+    #compareNote { color:#cbd5e1; margin:8px 0; }
+    #compareFeedback, #comparison small { color:#7dd3fc; }
+    #comparison table { width:100%; border-collapse:separate; border-spacing:0; text-align:left; }
+    #comparison th, #comparison td { padding:9px; border-bottom:1px solid #29374b; min-width:175px; }
+    #comparison th:first-child { position:sticky; left:0; min-width:104px; background:#111c30; z-index:1; }
+    #comparison thead th { position:sticky; top:0; background:#111c30; z-index:2; vertical-align:bottom; }
+    #comparison thead th:first-child { z-index:3; }
+    #comparison th div { margin:4px 0 8px; }
+    #comparison .different { background:#102c41; }
+    #comparison .check { color:#fcd34d; }
+    #comparison .unknown { color:#94a3b8; font-style:italic; }
+    #comparison .diffOnly .same { display:none; }
   </style>
 </head>
 <body class="min-h-screen bg-[#090d16] text-slate-100 flex flex-col">
@@ -390,7 +417,20 @@
       </button>
     </div>
 
+    <div id="compareTray" hidden>
+      <button type="button">Compare</button>
+      <button id="clearCompare" type="button">Clear selection</button>
+    </div>
   </main>
+  <dialog id="comparison" aria-labelledby="compareTitle">
+    <header><h2 id="compareTitle">Compare equipment</h2>
+      <form method="dialog"><button>Close</button></form>
+    </header>
+    <p id="compareNote"></p>
+    <label><input type="checkbox" id="diffOnly"> Differences only</label>
+    <span role="status" id="compareFeedback"></span>
+    <div style="overflow:auto;max-height:58dvh;margin-top:10px"><table></table></div>
+  </dialog>
 
   <!-- Spec Inspection Modal -->
   <div id="specModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
@@ -408,6 +448,7 @@
 
       <div class="p-5 space-y-4">
         <p id="modalSummary" class="text-sm text-slate-300 leading-relaxed"></p>
+        <button id="findAlternatives" type="button">Find alternatives</button>
         <div id="modalChassisSvg" class="bg-slate-950/90 border border-slate-800 rounded-xl p-3"></div>
 
         <div class="grid grid-cols-3 gap-3 text-center">
@@ -5046,6 +5087,171 @@
       `;
     }
 
+    const shortlist = new Set();
+    const catalog = new Map(AV_EQUIPMENT_DB.map(item => [item.id, item]));
+    const comparison = document.getElementById('comparison');
+    const tray = document.getElementById('compareTray');
+
+
+    const specNames = {
+      category:'Category', hdmiIn:'HDMI inputs', hdmiOut:'HDMI outputs', resolutionTier:'Video tier',
+      transports:'Interfaces', usbKvm:'USB / KVM', audioProtocols:'Audio protocols', physicalAudio:'Audio I/O',
+      control:'Control', power:'Power options', formFactor:'Format', rackUnits:'Rack units',
+      accessPorts:'Access ports', uplinkGbps:'Uplink (Gbps)', seamless:'Seamless switching', hdcp23:'HDCP 2.3',
+      dualScreen:'Dual screen', usbCPower:'USB-C delivery', avoipRole:'AVoIP role', avoipBandwidth:'Network speed',
+      poeStandard:'PoE standard', uplinks:'Uplinks', poeBudget:'PoE budget', dataRate:'Data rate',
+      multiview:'Multiview', aecChannels:'AEC channels', danteChannels:'Dante channels',
+      serialPorts:'Serial ports', relayPorts:'Relay ports', controlSubnet:'Control subnet',
+      ampChannels:'Amp channels', ampWattage:'Total watts', ampTopology:'Topology',
+      screenInches:'Diagonal (in)', brightnessNits:'Brightness (nits)', dutyCycle:'Duty cycle',
+      opticalZoom:'Optical zoom (×)', ndiSupport:'NDI', sdiSupport:'SDI', autoTracking:'Auto tracking',
+      maxParticipants:'Participants', nativeCast:'Casting', resolutionLabel:'Video details',
+      audioSummary:'Audio details', powerLabel:'Power details', formLabel:'Mounting'
+    };
+    const readSpec = (item,key) => item[key] ?? item.specialties?.[key];
+    function displaySpec(value) {
+      if (Array.isArray(value)) value = [...value].sort().join(', ');
+      if (typeof value === 'boolean') return value ? 'Yes' : 'No';
+      if (value == null || value === '') return 'Unlisted';
+      return ({'4K60_444':'4K60 4:4:4','4K60_420':'4K60 4:2:0 / 4K30+', NETWORK:'Network'})[value]
+        || String(value).replaceAll('_',' ');
+    }
+
+    // Score only capabilities requested by the reference model. Unlisted data earns no credit.
+    function alternatives(base) {
+      const criteria = Object.keys(specNames).filter(key => {
+        const v = readSpec(base,key);
+        return !['category','resolutionLabel','audioSummary','powerLabel','formLabel','rackUnits'].includes(key)
+          && !!v && (!Array.isArray(v) || v.length);
+      });
+      function score(item) {
+        return criteria.reduce((sum,key) => {
+          const a = readSpec(base,key), b = readSpec(item,key);
+          const weight = ['formFactor','power','control'].includes(key) ? 1 : 3;
+          let fit = Number(a === b);
+          if (Array.isArray(a)) fit = a.filter(v => b?.includes(v)).length / a.length;
+          if (typeof a === 'number') fit = b >= a ? 0.8 + 0.2*a/b : 0;
+          return sum + weight * fit;
+        },0);
+      }
+      const minimum = score(base) * 0.4;
+      return AV_EQUIPMENT_DB.filter(item => {
+        if (item.category !== base.category || item.manufacturer === base.manufacturer) return false;
+        if (base.category !== 'AVoIP') return true;
+        const role = item.specialties.avoipRole;
+        return (role === base.specialties.avoipRole || role === 'Transceiver') &&
+          item.specialties.avoipBandwidth === base.specialties.avoipBandwidth;
+      }).map(item => ({item, score:score(item)})).filter(r => r.score > 0 && r.score >= minimum)
+        .sort((a,b) => b.score-a.score).slice(0,3).map(r => r.item);
+    }
+
+    function compareButton(item) {
+      const saved = shortlist.has(item.id);
+      return `<button type="button" class="pick" data-pick="${item.id}" aria-pressed="${saved}">${saved ? '✓ Selected' : 'Compare'}</button>`;
+    }
+
+    function syncShortlist() {
+      tray.hidden = !shortlist.size;
+      tray.querySelector('button').textContent = 'Compare (' + shortlist.size + '/4)';
+      document.querySelectorAll('[data-pick]').forEach(button => {
+        const saved = shortlist.has(button.dataset.pick);
+        button.setAttribute('aria-pressed', String(saved));
+        button.textContent = saved ? '✓ Selected' : 'Compare';
+      });
+    }
+
+    function showComparison(base = null) {
+
+      const items = base ? [base,...alternatives(base)] : [...shortlist].map(id => catalog.get(id));
+      if (!items.length) return comparison.close();
+      document.getElementById('compareTitle').textContent = base ? 'Cross-brand alternatives' : 'Compare equipment';
+      document.getElementById('compareNote').textContent = base
+        ? items.length === 1 ? 'No close cross-brand match found in this catalog.'
+          : 'Top catalog matches by listed capabilities, across all filters. Verify compatibility and proprietary protocols before substituting.'
+        : items.length === 1 ? 'Select another product in the catalog to compare it here.'
+          : 'Blue rows differ. Amber values indicate fewer ports, lower capacity or features to check against the first model.';
+      const table = comparison.querySelector('table');
+      table.innerHTML = `<thead><tr><th>Specification</th>${items.map((i,n) =>
+        `<th scope="col"><small>${base ? (n ? 'Match ' + n : 'Reference') + ' · ' : ''}${i.manufacturer}</small>
+        <div>${i.model}</div>
+        <button data-include="${i.id}">+ BOM</button>
+        ${base ? compareButton(i) : `<button data-remove="${i.id}">Remove</button>`}</th>`).join('')}</tr></thead>`;
+      const body = table.createTBody();
+      const checks = items.map(() => []);
+      for (const [key,label] of Object.entries(specNames)) {
+        const values = items.map(i => readSpec(i,key));
+        const labels = values.map(displaySpec);
+        if (labels.every(v => v === 'Unlisted')) continue;
+        const row = body.insertRow();
+        row.className = new Set(labels).size > 1 ? 'different' : 'same';
+        const heading = document.createElement('th');
+        heading.scope = 'row';
+        heading.textContent = label;
+        row.append(heading);
+        const first = values[0];
+        values.forEach((v,n) => {
+          const cell = row.insertCell();
+          cell.textContent = labels[n];
+          const missing = Array.isArray(first) ? first.filter(x => !v?.includes(x)) : [];
+          if (missing.length) checks[n].push(...missing.map(displaySpec));
+          else if (first && labels[n] === 'Unlisted') checks[n].push(label);
+          if (labels[n] === 'Unlisted') cell.className = 'unknown';
+          else if ((typeof first === 'number' && v < first && key !== 'rackUnits') ||
+            (first === true && v === false) || missing.length ||
+            (key === 'resolutionTier' && first !== v)) {
+            cell.className = 'check';
+            if (!missing.length) checks[n].push(label);
+          }
+        });
+      }
+      if (base && items.length > 1) {
+        const review = body.insertRow(0);
+        review.className = 'different';
+        review.innerHTML = '<th scope="row">Check before substituting</th><td>Reference</td>';
+        for (const gaps of checks.slice(1)) {
+          const cell = review.insertCell();
+          cell.className = 'check';
+          cell.textContent = [...new Set(gaps)].join(', ') || 'Verify compatibility';
+        }
+      }
+      const toggle = document.getElementById('diffOnly');
+      toggle.disabled = items.length < 2;
+      table.classList.toggle('diffOnly', toggle.checked && !toggle.disabled);
+      if (!comparison.open) comparison.showModal();
+    }
+
+    function bindComparison() {
+      tray.querySelector('button').onclick = () => showComparison();
+      document.getElementById('clearCompare').onclick = () => { shortlist.clear(); syncShortlist(); };
+      document.getElementById('diffOnly').onchange = e =>
+        comparison.querySelector('table').classList.toggle('diffOnly', e.target.checked);
+      document.getElementById('findAlternatives').onclick = () => showComparison(activeModalItem);
+      comparison.onclose = () => { comparison.querySelector('table').replaceChildren(); document.getElementById('compareFeedback').textContent = ''; };
+      document.addEventListener('click', e => {
+        const button = e.target.closest('button');
+        if (!button) return;
+        const {pick, remove, include} = button.dataset;
+        const feedback = document.getElementById('compareFeedback');
+        feedback.textContent = '';
+        if (include) {
+          addToBom(include);
+          feedback.textContent = catalog.get(include).model + ' added to BOM';
+        }
+        if (pick || remove) {
+          if (remove || shortlist.has(pick)) shortlist.delete(remove || pick);
+          else if (shortlist.size < 4) shortlist.add(pick);
+          else {
+            const message = 'Remove a selected product to compare another. Maximum 4.';
+            if (comparison.open) feedback.textContent = message;
+            else showToast(message);
+            return;
+          }
+          syncShortlist();
+          if (remove) showComparison();
+        }
+      });
+    }
+
     function renderApp(filteredList) {
       const items = filteredList || getFilteredEquipment();
       const requirements = parseSearch(state.search).filter(t => t.explain);
@@ -5122,6 +5328,7 @@
               </div>
 
               <div class="pt-2.5 border-t border-slate-800/80 flex items-center justify-between gap-2">
+                ${compareButton(item)}
                 <button type="button" data-inspect-id="${item.id}" class="inspect-btn flex-1 px-3 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition cursor-pointer">
                   Inspect Specs
                 </button>
@@ -5159,6 +5366,7 @@
                 <div class="text-slate-400 text-[11px]">${(item.control || []).join(', ') || 'IP/Web'}</div>
               </td>
               <td class="py-3 px-4 text-right whitespace-nowrap space-x-1.5">
+                ${compareButton(item)}
                 <button type="button" data-inspect-id="${item.id}" class="inspect-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer">Specs</button>
                 <button type="button" data-bom-id="${item.id}" class="add-bom-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold ${inBom ? 'bg-emerald-600/20 text-emerald-300 border border-emerald-500/40' : 'bg-sky-600 hover:bg-sky-500 text-white'} cursor-pointer">${inBom ? '✓ Added' : '+ BOM'}</button>
               </td>
@@ -5417,6 +5625,7 @@
     function exportStandaloneApp() {
       try {
         const clone = document.documentElement.cloneNode(true);
+        clone.querySelector('#compareTray').hidden = true;
 
         const clearIds = ['resultsGrid', 'resultsTableBody', 'activeFilterPills', 'dynamicCategoryControls', 'bomItemsContainer'];
         clearIds.forEach(id => {
@@ -5525,7 +5734,7 @@
       on(els.viewGridBtn, 'click', () => changeView('grid'));
       on(els.viewTableBtn, 'click', () => changeView('table'));
       on(document, 'keydown', e => {
-        if (e.key !== 'Escape') return;
+        if (e.key !== 'Escape' || comparison.open) return;
         if (!els.bomDrawer.classList.contains('hidden')) closeBomDrawer();
         else if (!els.specModal.classList.contains('hidden')) closeSpecModal();
       });
@@ -5550,6 +5759,7 @@
       resolveDomElements();
       loadSavedBomFromDom();
       bindAllEventListeners();
+      bindComparison();
       initManufacturerDropdown();
       updateControls();
       renderDynamicCategoryBar();

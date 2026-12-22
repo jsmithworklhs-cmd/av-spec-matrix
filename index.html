@@ -50,6 +50,15 @@
     ::-webkit-scrollbar-thumb { background: #334155; border-radius: 9999px; }
     ::-webkit-scrollbar-thumb:hover { background: #475569; }
     .hidden { display: none !important; }
+    :focus-visible { outline: 2px solid #38bdf8; outline-offset: 3px; }
+    .filter-pill { max-width: 100%; overflow-wrap: anywhere; min-height: 34px; }
+    #filterControlPanel select { min-width: 0; }
+    @media (max-width: 767px) {
+      #filterControlPanel select, #searchInput { font-size: 16px; }
+      #toggleAdvancedBtn { width: 100%; justify-content: center; }
+      #filterControlPanel[data-collapsed] :is(div:has(> #filterHdmiIn), div:has(> #filterHdmiOut), #dynamicCategoryBar) { display: none; }
+      #filterControlPanel button { min-height: 42px; }
+    }
   </style>
 </head>
 <body class="min-h-screen bg-[#090d16] text-slate-100 flex flex-col">
@@ -116,8 +125,8 @@
           <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
           </svg>
-          <input id="searchInput" type="text" placeholder="Search model number, manufacturer, protocol, or capability (e.g., NVX, NAV, Tesira, DuetE-5, XMP 240, Dante, 16x16, NDI, 70V)..." class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/90 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition" />
-          <button id="clearSearchBtn" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800 cursor-pointer">✕</button>
+          <input id="searchInput" type="text" aria-label="Search equipment" placeholder="Search models, brands or capabilities" class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/90 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition" />
+          <button id="clearSearchBtn" aria-label="Clear search" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800 cursor-pointer">✕</button>
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
@@ -327,7 +336,7 @@
 
     <!-- Results Toolbar -->
     <div class="flex flex-wrap items-center justify-between gap-3">
-      <div id="resultCounter" class="text-sm text-slate-300">Loading catalog...</div>
+      <div id="resultCounter" role="status" class="text-sm text-slate-300">Loading catalog...</div>
 
       <!-- View Switcher -->
       <div class="inline-flex rounded-xl bg-slate-900 p-1 border border-slate-800">
@@ -375,7 +384,7 @@
         </svg>
       </div>
       <h3 class="text-base font-bold text-white">No matching commercial AV hardware found</h3>
-      <p class="text-xs text-slate-400 max-w-md mx-auto">Try relaxing one or more capability dropdowns (such as minimum HDMI ports, network transport, or rack form factor).</p>
+      <p class="text-sm text-slate-300 max-w-md mx-auto">Remove a selection above to broaden your results, or clear the search and filters to see all products.</p>
       <button id="emptyResetBtn" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition cursor-pointer">
         Reset All Filters
       </button>
@@ -4869,56 +4878,31 @@
     }
 
     function renderActivePills() {
-      if (!els.activeFilterPills || !els.clearFiltersBtn) return;
-      const pills = [];
-      const addPill = (label, onRemove) => pills.push({ label, onRemove });
-
-      if (state.search) addPill(`Search: "${state.search}"`, () => { state.search = ''; if (els.searchInput) els.searchInput.value = ''; if (els.clearSearchBtn) els.clearSearchBtn.classList.add('hidden'); });
-      if (state.category !== 'ALL') addPill(`Category: ${state.category}`, () => { state.category = 'ALL'; state.dynamicFilters = {}; if (els.filterCategory) els.filterCategory.value = 'ALL'; renderDynamicCategoryBar(); });
-      if (state.manufacturer !== 'ALL') addPill(`Mfr: ${state.manufacturer}`, () => { state.manufacturer = 'ALL'; if (els.filterManufacturer) els.filterManufacturer.value = 'ALL'; });
-      if (state.minHdmiIn > 0) addPill(`HDMI In: ${state.minHdmiIn}+`, () => { state.minHdmiIn = 0; if (els.filterHdmiIn) els.filterHdmiIn.value = '0'; });
-      if (state.minHdmiOut > 0) addPill(`HDMI Out: ${state.minHdmiOut}+`, () => { state.minHdmiOut = 0; if (els.filterHdmiOut) els.filterHdmiOut.value = '0'; });
-      if (state.resolution !== 'ALL') addPill(`Res: ${state.resolution.replace('_', ' ')}`, () => { state.resolution = 'ALL'; if (els.filterResolution) els.filterResolution.value = 'ALL'; });
-      if (state.transport !== 'ALL') addPill(`Transport: ${state.transport}`, () => { state.transport = 'ALL'; if (els.filterTransport) els.filterTransport.value = 'ALL'; });
-      if (state.usbKvm !== 'ALL') addPill(`USB/KVM: ${state.usbKvm}`, () => { state.usbKvm = 'ALL'; if (els.filterUsbKvm) els.filterUsbKvm.value = 'ALL'; });
-      if (state.audioProtocol !== 'ALL') addPill(`Audio Net: ${state.audioProtocol}`, () => { state.audioProtocol = 'ALL'; if (els.filterAudioProtocol) els.filterAudioProtocol.value = 'ALL'; });
-      if (state.physicalAudio !== 'ALL') addPill(`Audio/DSP: ${state.physicalAudio}`, () => { state.physicalAudio = 'ALL'; if (els.filterPhysicalAudio) els.filterPhysicalAudio.value = 'ALL'; });
-      if (state.control !== 'ALL') addPill(`Control: ${state.control}`, () => { state.control = 'ALL'; if (els.filterControl) els.filterControl.value = 'ALL'; });
-      if (state.formFactor !== 'ALL') addPill(`Form: ${state.formFactor}`, () => { state.formFactor = 'ALL'; if (els.filterFormFactor) els.filterFormFactor.value = 'ALL'; });
-      if (state.power !== 'ALL') addPill(`Power: ${state.power}`, () => { state.power = 'ALL'; if (els.filterPower) els.filterPower.value = 'ALL'; });
-
-      Object.entries(state.dynamicFilters || {}).forEach(([k, v]) => {
-        if (v && v !== 'ALL' && v !== '0') {
-          addPill(`${k}: ${v}`, () => {
-            delete state.dynamicFilters[k];
-            renderDynamicCategoryBar();
-          });
-        }
-      });
-
-      if (pills.length === 0) {
-        els.activeFilterPills.innerHTML = `<span class="text-xs text-slate-500">No active capability filters — showing full ${AV_EQUIPMENT_DB.length}-unit hardware catalog.</span>`;
-        els.clearFiltersBtn.classList.add('hidden');
-        return;
+      const row = els.activeFilterPills;
+      row.replaceChildren();
+      function add(label, remove) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'filter-pill px-3 py-1 rounded-lg text-xs font-medium bg-sky-500/15 text-sky-200 border border-sky-500/30 hover:bg-sky-500/25';
+        button.textContent = label + '  ×';
+        button.setAttribute('aria-label', 'Remove ' + label);
+        button.onclick = remove;
+        row.append(button);
       }
-
-      els.clearFiltersBtn.classList.remove('hidden');
-      els.activeFilterPills.innerHTML = pills.map((p, idx) => `
-        <button type="button" data-pill-idx="${idx}" class="filter-pill inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 transition cursor-pointer">
-          <span>${p.label}</span>
-          <span class="text-sky-400 font-bold">×</span>
-        </button>
-      `).join('');
-
-      els.activeFilterPills.querySelectorAll('.filter-pill').forEach(btn => {
-        btn.addEventListener('click', () => {
-          const i = parseInt(btn.getAttribute('data-pill-idx'), 10);
-          if (pills[i]) {
-            pills[i].onRemove();
-            applyFilters();
-          }
+      if (state.search) add('“' + state.search + '”', () => els.clearSearchBtn.click());
+      let advanced = 0;
+      for (const select of els.filterControlPanel.querySelectorAll('select')) {
+        if (select.selectedIndex <= 0) continue;
+        if (select !== els.filterCategory && select !== els.filterManufacturer) advanced++;
+        add(select.selectedOptions[0].textContent, () => {
+          select.selectedIndex = 0;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
         });
-      });
+      }
+      row.parentElement.classList.toggle('hidden', !row.childElementCount);
+      els.clearFiltersBtn.classList.toggle('hidden', !row.childElementCount);
+      els.toggleAdvancedLabel.textContent = state.advancedExpanded ? 'Fewer filters' :
+        'More filters' + (advanced ? ' (' + advanced + ')' : '');
     }
 
     function generateChassisSvg(item) {
@@ -4982,7 +4966,7 @@
     function renderApp(filteredList) {
       const items = filteredList || getFilteredEquipment();
       if (els.resultCounter) {
-        els.resultCounter.innerHTML = `Showing <span class="font-mono font-bold text-sky-400">${items.length}</span> of <span class="font-mono text-slate-400">${AV_EQUIPMENT_DB.length}</span> commercial AV units`;
+        els.resultCounter.innerHTML = `Showing <span class="font-mono font-bold text-sky-400">${items.length}</span> of <span class="font-mono text-slate-400">${AV_EQUIPMENT_DB.length}</span> products`;
       }
 
       if (items.length === 0) {
@@ -5315,7 +5299,7 @@
       a.click();
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
-      showToast('Exported avspec-project-bom.csv');
+      showToast('Exported ' + state.bom.length + ' BOM line items to CSV');
     }
 
     // Export Standalone Self-Contained Offline HTML File
@@ -5366,18 +5350,18 @@
     function bindAllEventListeners() {
       on(els.exportAppBtn, 'click', exportStandaloneApp);
 
-      on(els.toggleAdvancedBtn, 'click', () => {
-        state.advancedExpanded = !state.advancedExpanded;
-        if (els.advancedFiltersContainer) {
-          els.advancedFiltersContainer.classList.toggle('hidden', !state.advancedExpanded);
-        }
-        if (els.toggleAdvancedIcon) {
-          els.toggleAdvancedIcon.classList.toggle('rotate-180', state.advancedExpanded);
-        }
-        if (els.toggleAdvancedLabel) {
-          els.toggleAdvancedLabel.textContent = state.advancedExpanded ? 'Collapse All 12 Filters' : 'Expand All 12 Filters';
-        }
-      });
+      function setExpanded(expanded) {
+        state.advancedExpanded = expanded;
+        els.filterControlPanel.toggleAttribute('data-collapsed', !expanded);
+        els.advancedFiltersContainer.classList.toggle('hidden', !expanded);
+        els.toggleAdvancedIcon.classList.toggle('rotate-180', expanded);
+        els.toggleAdvancedBtn.setAttribute('aria-expanded', String(expanded));
+        renderActivePills();
+      }
+      const mobile = window.matchMedia('(max-width: 767px)');
+      setExpanded(!mobile.matches);
+      mobile.addEventListener('change', () => setExpanded(!mobile.matches));
+      on(els.toggleAdvancedBtn, 'click', () => setExpanded(!state.advancedExpanded));
 
       on(els.filterControlPanel, 'change', (e) => {
         const target = e.target;
@@ -5409,28 +5393,30 @@
       on(els.headerResetBtn, 'click', resetAllFilters);
       on(els.emptyResetBtn, 'click', resetAllFilters);
 
-      on(els.viewGridBtn, 'click', () => {
-        state.viewMode = 'grid';
-        els.viewGridBtn.classList.add('bg-cyan-600', 'text-white');
-        els.viewGridBtn.classList.remove('text-slate-400');
-        if (els.viewTableBtn) {
-          els.viewTableBtn.classList.remove('bg-cyan-600', 'text-white');
-          els.viewTableBtn.classList.add('text-slate-400');
+      function selectView(mode) {
+        state.viewMode = mode;
+        for (const [name, button] of [['grid', els.viewGridBtn], ['table', els.viewTableBtn]]) {
+          const active = name === mode;
+          button.setAttribute('aria-pressed', String(active));
+          button.classList.toggle('bg-cyan-600', active);
+          button.classList.toggle('text-white', active);
+          button.classList.toggle('text-slate-400', !active);
         }
+      }
+      try { selectView(localStorage.getItem('avspec-view') === 'table' ? 'table' : 'grid'); }
+      catch { selectView('grid'); }
+      function changeView(mode) {
+        selectView(mode);
+        try { localStorage.setItem('avspec-view', mode); } catch {}
         renderApp();
+      }
+      on(els.viewGridBtn, 'click', () => changeView('grid'));
+      on(els.viewTableBtn, 'click', () => changeView('table'));
+      on(document, 'keydown', e => {
+        if (e.key !== 'Escape') return;
+        if (!els.bomDrawer.classList.contains('hidden')) closeBomDrawer();
+        else if (!els.specModal.classList.contains('hidden')) closeSpecModal();
       });
-
-      on(els.viewTableBtn, 'click', () => {
-        state.viewMode = 'table';
-        els.viewTableBtn.classList.add('bg-cyan-600', 'text-white');
-        els.viewTableBtn.classList.remove('text-slate-400');
-        if (els.viewGridBtn) {
-          els.viewGridBtn.classList.remove('bg-cyan-600', 'text-white');
-          els.viewGridBtn.classList.add('text-slate-400');
-        }
-        renderApp();
-      });
-
       on(els.closeModalBtn, 'click', closeSpecModal);
       on(els.modalCloseSecondary, 'click', closeSpecModal);
       on(els.specModal, 'click', (e) => {

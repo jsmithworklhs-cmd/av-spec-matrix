@@ -125,7 +125,7 @@
           <svg class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
             <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 103.5 10.5a7.5 7.5 0 0013.15 6.15z" />
           </svg>
-          <input id="searchInput" type="text" aria-label="Search equipment" placeholder="Search models, brands or capabilities" class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/90 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition" />
+          <input id="searchInput" type="text" aria-label="Search equipment" placeholder="Try UCX 4x3 or Dante DSP 8 AEC" class="w-full pl-10 pr-10 py-2.5 rounded-xl bg-slate-900/90 border border-slate-700/90 text-sm text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500 transition" />
           <button id="clearSearchBtn" aria-label="Clear search" type="button" class="hidden absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-white text-xs px-1.5 py-0.5 rounded bg-slate-800 cursor-pointer">✕</button>
         </div>
 
@@ -530,7 +530,7 @@
         summary: 'UBEX 10GbE AV-over-IP receiver for decoding 4K60 HDMI video with USB and control at the display endpoint.'
       },
       {
-        id: 'net-01', manufacturer: 'NETGEAR', model: 'M4250-10G2XF-PoE+', category: 'Network Switches',
+        id: 'net-01', manufacturer: 'NETGEAR', model: 'M4250-10G2XF-PoE+', accessPorts: 8, uplinkGbps: 10, category: 'Network Switches',
         hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '8x 1G PoE+ + 2x 10G SFP+ Managed AV Switch',
         transports: ['AVoIP_1G', 'AVoIP_10G'], usbKvm: [], audioProtocols: ['AES67'],
         physicalAudio: [], audioSummary: 'Managed AV-over-IP network switch',
@@ -540,7 +540,7 @@
         summary: 'Managed AV switch with NETGEAR IGMP Plus, AV profiles, eight PoE+ ports and dual 10G SFP+ uplinks.'
       },
       {
-        id: 'net-02', manufacturer: 'NETGEAR', model: 'M4250-26G4XF-PoE+', category: 'Network Switches',
+        id: 'net-02', manufacturer: 'NETGEAR', model: 'M4250-26G4XF-PoE+', accessPorts: 24, uplinkGbps: 10, category: 'Network Switches',
         hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '24x 1G PoE+ + 4x 10G SFP+ Managed AV Switch',
         transports: ['AVoIP_1G', 'AVoIP_10G'], usbKvm: [], audioProtocols: ['AES67'],
         physicalAudio: [], audioSummary: 'Managed AV-over-IP network switch',
@@ -550,7 +550,7 @@
         summary: 'Managed AV switch with NETGEAR IGMP Plus, AV profiles, 24 PoE+ ports and four 10G SFP+ uplinks.'
       },
       {
-        id: 'net-03', manufacturer: 'NETGEAR', model: 'M4350-24X4V', category: 'Network Switches',
+        id: 'net-03', manufacturer: 'NETGEAR', model: 'M4350-24X4V', accessPorts: 24, uplinkGbps: 25, category: 'Network Switches',
         hdmiIn: 0, hdmiOut: 0, resolutionTier: 'NETWORK', resolutionLabel: '24x 10GBASE-T + 4x 25G SFP28 Managed AV Switch',
         transports: ['AVoIP_10G'], usbKvm: [], audioProtocols: ['AES67'],
         physicalAudio: [], audioSummary: 'Managed 10G AV-over-IP network switch',
@@ -4596,6 +4596,19 @@
 
     // Category-Specific Adaptive Filter Configurations
     const CATEGORY_DYNAMIC_CONFIG = {
+      'Network Switches': [
+        { key: 'minPorts', label: 'Minimum access ports', options: [
+          {value:'0', text:'Any port count'}, {value:'8', text:'8+ ports'}, {value:'24', text:'24+ ports'}
+        ] },
+        { key: 'minUplink', label: 'Minimum uplink speed', options: [
+          {value:'0', text:'Any speed'}, {value:'10', text:'10 Gbps or faster'}, {value:'25', text:'25 Gbps or faster'}
+        ] }
+      ],
+      'Midspan Injectors': [
+        { key: 'minInjection', label: 'Minimum PoE output', options: [
+          {value:'0', text:'Any power output'}, {value:'15.4', text:'15.4 W or more'}, {value:'30', text:'30 W or more'}
+        ] }
+      ],
       'Matrix Switchers': [
         {
           key: 'seamless', label: 'Seamless Switching',
@@ -4807,26 +4820,79 @@
       if (els.filterPower) state.power = els.filterPower.value;
     }
 
-    function getFilteredEquipment() {
-      const q = state.search.toLowerCase();
+    // Keep model punctuation flexible without joining unrelated specification fields.
+    const compact = text => String(text).toLowerCase().replace(/[^a-z0-9+]/g, '');
+    const searchIndex = AV_EQUIPMENT_DB.map(item => ({
+      item, model: compact(item.model), brand: compact(item.manufacturer),
+      fields: [item.category, item.resolutionLabel, item.audioSummary, item.formLabel,
+        item.powerLabel, item.summary, ...item.transports, ...item.audioProtocols,
+        ...item.control, ...item.usbKvm, ...item.physicalAudio,
+        ...Object.values(item.specialties || {}).filter(v => typeof v === 'string')].map(compact)
+    }));
 
-      return AV_EQUIPMENT_DB.filter(item => {
-        if (q) {
-          const haystack = [
-            item.manufacturer,
-            item.model,
-            item.category,
-            item.resolutionLabel,
-            item.audioSummary,
-            item.formLabel,
-            item.powerLabel,
-            item.summary,
-            ...(item.transports || []),
-            ...(item.audioProtocols || []),
-            ...(item.control || [])
-          ].join(' ').toLowerCase();
-          if (!haystack.includes(q)) return false;
+    const categories = {
+      dsp: 'DSPs', dsps: 'DSPs', ptz: 'PTZ Cameras', matrix: 'Matrix Switchers',
+      amplifier: 'Amplifiers', amp: 'Amplifiers', injector: 'Midspan Injectors',
+      networkswitch: 'Network Switches', managedswitch: 'Network Switches'
+    };
+
+    function parseSearch(query) {
+      const terms = [];
+      const whole = compact(query);
+      if (whole && searchIndex.some(r => r.model === whole)) {
+        return [{label: query, raw: query, score: r => r.model === whole ? 100 : 0}];
+      }
+      const pattern = /\b(\d+)\+?\s*[- ]?(aec(?: channels?)?|(?:hdmi\s*)?(?:inputs?|outputs?)|x(?:\s+optical)?\s+zoom|ports?|g(?:be)?\s+uplinks?|inches?|w(?:atts?)?)\b|(?:managed|network)\s+switch\b|dual[ -]screen|usb[ -]?c\b|[^\s,]+/gi;
+      for (const [raw, number, unit] of query.matchAll(pattern)) {
+        const key = compact(raw);
+        const requireMatch = (label, test) => terms.push({raw, label, score: r => test(r.item) ? 1 : 0});
+        if (number) {
+          const n = Number(number);
+          const u = compact(unit);
+          const [name, read] =
+            u.startsWith('aec') ? ['AEC channels', i => i.specialties?.aecChannels] :
+            u.includes('input') ? ['HDMI inputs', i => i.hdmiIn] :
+            u.includes('output') ? ['HDMI outputs', i => i.hdmiOut] :
+            u.startsWith('x') ? ['× optical zoom', i => i.specialties?.opticalZoom] :
+            u.startsWith('port') ? ['access ports', i => i.accessPorts] :
+            u.startsWith('g') ? ['Gbps uplinks', i => i.uplinkGbps] :
+            u.startsWith('inch') ? ['inch display', i => i.specialties?.screenInches] :
+            ['W ' + (/\busb[ -]?c\b/i.test(query) ? 'USB-C delivery' : 'output'), i => {
+              const spec = i.specialties;
+              if (/\busb[ -]?c\b/i.test(query)) return Number(spec?.usbCPower?.match(/(\d+)\s*W/i)?.[1]);
+              return spec?.ampWattage ?? parseFloat(spec?.poeBudget);
+            }];
+          terms.push({raw, label: '≥ ' + n + ' ' + name, explain: item => read(item) + ' ' + name, score: ({item}) => {
+            const value = read(item);
+            return value >= n ? 1 + n / (value || 1) : 0;
+          }});
+        } else if (Object.hasOwn(categories, key)) {
+          requireMatch(categories[key], i => i.category === categories[key]);
+        } else if (key === 'dante') {
+          requireMatch('Dante', i => i.audioProtocols.includes('Dante'));
+        } else if (key === 'usbc') {
+          requireMatch('USB-C', i => i.transports.includes('USB-C'));
+        } else if (key === 'ndi') {
+          requireMatch('NDI', i => i.specialties?.ndiSupport || i.transports.includes('NDI'));
+        } else if (key === 'poe') {
+          requireMatch('PoE powered', i => i.power.some(p => p.startsWith('POE')));
+        } else if (key === 'byod') {
+          requireMatch('BYOD · USB-C video or wireless presentation', i =>
+            i.transports.includes('USB-C') || i.category === 'Wireless Presentation');
+        } else if (key === 'dualscreen') {
+          requireMatch('Dual screen', i => i.specialties?.dualScreen || /dual[ -]screen/i.test(i.summary));
+        } else if (key && !['with','and','of'].includes(key)) {
+          terms.push({raw, label: raw, score: r => r.model === key ? 100 :
+            r.model.startsWith(key) ? 12 : r.model.includes(key) ? 8 :
+            r.brand.includes(key) ? 6 : r.fields.some(f => f.includes(key)) ? 1 : 0});
         }
+      }
+      return terms;
+    }
+
+    function getFilteredEquipment() {
+      const terms = parseSearch(state.search);
+      const matches = searchIndex.filter(({item}) => {
 
         if (state.category !== 'ALL' && item.category !== state.category) return false;
         if (state.manufacturer !== 'ALL' && item.manufacturer !== state.manufacturer) return false;
@@ -4835,7 +4901,8 @@
 
         if (state.resolution !== 'ALL') {
           if (state.resolution === '4K60_444' && item.resolutionTier !== '4K60_444') return false;
-          if (state.resolution === '4K60_420' && item.resolutionTier === '1080P60') return false;
+          if (state.resolution === '4K60_420' && !item.resolutionTier.startsWith('4K')) return false;
+          if (state.resolution === '1080P60' && !/^(4K|1080)/.test(item.resolutionTier)) return false;
         }
 
         if (state.transport !== 'ALL' && !(item.transports || []).includes(state.transport)) return false;
@@ -4850,6 +4917,9 @@
         const spec = item.specialties || {};
         for (const [key, val] of Object.entries(dyn)) {
           if (!val || val === 'ALL' || val === '0') continue;
+          if (key === 'minPorts' && !(item.accessPorts >= Number(val))) return false;
+          if (key === 'minUplink' && !(item.uplinkGbps >= Number(val))) return false;
+          if (key === 'minInjection' && !(parseFloat(spec.poeBudget) >= Number(val))) return false;
           if (key === 'seamless' && String(spec.seamless) !== val) return false;
           if (key === 'multiview' && String(spec.multiview) !== val) return false;
           if (key === 'hdcp23' && String(spec.hdcp23) !== val) return false;
@@ -4875,6 +4945,15 @@
 
         return true;
       });
+      if (!terms.length) return matches.map(r => r.item);
+      const ranked = [];
+      for (const record of matches) {
+        const scores = terms.map(t => t.score(record));
+        if (scores.every(Boolean)) {
+          ranked.push({item: record.item, score: scores.reduce((a,b) => a+b, 0)});
+        }
+      }
+      return ranked.sort((a,b) => b.score - a.score).map(r => r.item);
     }
 
     function renderActivePills() {
@@ -4889,7 +4968,11 @@
         button.onclick = remove;
         row.append(button);
       }
-      if (state.search) add('“' + state.search + '”', () => els.clearSearchBtn.click());
+      const terms = parseSearch(state.search);
+      terms.forEach(({label}, index) => add(label, () => {
+        els.searchInput.value = terms.filter((_, i) => i !== index).map(t => t.raw).join(' ');
+        els.searchInput.dispatchEvent(new Event('input'));
+      }));
       let advanced = 0;
       for (const select of els.filterControlPanel.querySelectorAll('select')) {
         if (select.selectedIndex <= 0) continue;
@@ -4965,6 +5048,10 @@
 
     function renderApp(filteredList) {
       const items = filteredList || getFilteredEquipment();
+      const requirements = parseSearch(state.search).filter(t => t.explain);
+      const evidence = item => requirements.length
+        ? `<div class="text-xs font-medium text-sky-300">${requirements.map(t => t.explain(item)).join(' · ')}</div>`
+        : '';
       if (els.resultCounter) {
         els.resultCounter.innerHTML = `Showing <span class="font-mono font-bold text-sky-400">${items.length}</span> of <span class="font-mono text-slate-400">${AV_EQUIPMENT_DB.length}</span> products`;
       }
@@ -5001,6 +5088,7 @@
                       <span class="text-[11px] text-slate-400 font-medium">${item.category}</span>
                     </div>
                     <h3 class="text-base font-bold text-white leading-snug">${item.model}</h3>
+                    ${evidence(item)}
                   </div>
                   <span class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-900 text-amber-300 border border-slate-700">${item.rackUnits > 0 ? item.rackUnits + 'RU' : 'Surface/Mount'}</span>
                 </div>
@@ -5055,6 +5143,7 @@
               <td class="py-3 px-4">
                 <div class="text-xs font-bold text-sky-400">${item.manufacturer}</div>
                 <div class="font-semibold text-white">${item.model}</div>
+                ${evidence(item)}
               </td>
               <td class="py-3 px-3 text-xs text-slate-300">${item.category}</td>
               <td class="py-3 px-3 text-center font-mono font-bold">
@@ -5084,6 +5173,27 @@
       document.querySelectorAll('.add-bom-btn').forEach(btn => {
         btn.addEventListener('click', () => addToBom(btn.getAttribute('data-bom-id')));
       });
+    }
+
+    // Recompute available controls when switching equipment families.
+    function updateControls() {
+      const category = els.filterCategory.value;
+      const group = AV_EQUIPMENT_DB.filter(i => category === 'ALL' || i.category === category);
+      const fields = {HdmiIn:'hdmiIn', HdmiOut:'hdmiOut', Resolution:'resolutionTier',
+        Transport:'transports', UsbKvm:'usbKvm', AudioProtocol:'audioProtocols',
+        PhysicalAudio:'physicalAudio', Control:'control', FormFactor:'formFactor', Power:'power'};
+      for (const [suffix, field] of Object.entries(fields)) {
+        const select = els['filter' + suffix];
+        const available = group.some(i => field === 'resolutionTier' ? /^(4K|1080)/.test(i[field]) :
+          field.startsWith('hdmi') ? i[field] > 0 :
+          Array.from(select.options).slice(1).some(o => [].concat(i[field]).includes(o.value)));
+        select.parentElement.classList.toggle('hidden', !available);
+        if (!available) select.selectedIndex = 0;
+      }
+      for (const section of els.advancedFiltersContainer.children) {
+        section.classList.toggle('hidden', !Array.from(section.querySelectorAll('select'))
+          .some(s => !s.parentElement.classList.contains('hidden')));
+      }
     }
 
     function applyFilters() {
@@ -5124,6 +5234,7 @@
       if (els.filterFormFactor) els.filterFormFactor.value = 'ALL';
       if (els.filterPower) els.filterPower.value = 'ALL';
 
+      updateControls();
       renderDynamicCategoryBar();
       applyFilters();
       showToast('All capability filters reset');
@@ -5367,6 +5478,7 @@
         const target = e.target;
         if (!target || target.tagName !== 'SELECT') return;
         if (target.id === 'filterCategory') {
+          updateControls();
           state.category = target.value;
           state.dynamicFilters = {};
           renderDynamicCategoryBar();
@@ -5439,6 +5551,7 @@
       loadSavedBomFromDom();
       bindAllEventListeners();
       initManufacturerDropdown();
+      updateControls();
       renderDynamicCategoryBar();
       renderBom();
       applyFilters();

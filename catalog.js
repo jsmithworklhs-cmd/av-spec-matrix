@@ -4160,10 +4160,220 @@ regroup('log-07 ave-14','Conferencing','Video bar','USB BYOD');
 regroup('log-05','Conferencing','USB system','USB BYOD');
 regroup('log-08','Conferencing','Room codec','Room appliance');
 
+// Installation equipment. Keep unlisted values distinct from zero.
+// Model patterns below are limited to the listed sizes for each series.
+Object.assign(sources, {Samsung:'www.samsung.com', LG:'www.lg.com', Sony:'pro.sony',
+  Epson:'epson.com', Panasonic:'docs.connect.panasonic.com', NEC:'www.sharpnecdisplays.us',
+  APC:'www.apc.com', Furman:'furmanpower.com', Atlona:'atlona.com', 'AVPro Edge':'www.avproglobal.com'});
+
+function installGear(category, manufacturer, model, kind, connection, specs, fields = {}) {
+  addRoomGear(category, manufacturer, model, kind, connection, specs);
+  const item = AV_EQUIPMENT_DB.at(-1);
+  Object.assign(item, fields);
+  item.installation = {
+    'Commercial Displays':'Check mounting pattern, orientation and daily operating hours.',
+    'Projectors':'Confirm lens and throw distance for the screen size.',
+    'Video Extenders':'Confirm paired endpoints, cable grade and reach at your resolution.',
+    'Power Management':'Check mains voltage, plug type and load in watts.'
+  }[category];
+  item.summary = [kind, connection, specs.screenInches && specs.screenInches+' inch',
+    specs.brightnessNits && specs.brightnessNits+' nits', specs.dutyCycle,
+    specs.lumens && specs.lumens+' lumens', specs.distanceM && specs.distanceM+' m maximum',
+    specs.outlets && specs.outlets+' outlets', specs.capacityVA && specs.capacityVA+' VA',
+    item.rackUnits != null && item.rackUnits+' RU'].filter(Boolean).join(' · ');
+  item.resolutionLabel = item.summary;
+}
+
+function displays(brand, pattern, sizes, brightnessNits, dutyCycle) {
+  for (const screenInches of sizes) {
+    installGear('Commercial Displays', brand, pattern.replace('#',screenInches), 'Commercial display', '4K UHD',
+      {screenInches, brightnessNits, dutyCycle}, {transports:['HDMI'],rackUnits:0});
+  }
+}
+const standardSizes = [43,50,55,65,75,85];
+displays('Samsung','QB#C',standardSizes,350,'16/7');
+displays('Samsung','QM#C',standardSizes,500,'24/7');
+displays('Samsung','QH#C',standardSizes,700,'24/7');
+displays('Samsung','QB#B',standardSizes,350,'16/7');
+displays('Samsung','QM#B',standardSizes,500,'24/7');
+displays('Samsung','QH#B',[43,50,55,65,75],700,'24/7');
+displays('Sony','FW-#BZ30L',standardSizes,440,'24/7');
+displays('Sony','FW-#BZ35L',[55,65,75],550,'24/7');
+displays('Sony','FW-#BZ40L',[55,65,75,85],700,'24/7');
+displays('Sony','FW-#BZ50L',[98],780,'24/7');
+displays('LG','#UL3J-E',[43,50,55,65,75,86],null,'16/7');
+displays('LG','#UH5J-H',[43,49,55,65,75,86],500,'24/7');
+displays('LG','#UH5N-E',[43,49,55,65,75,86],500,'24/7');
+displays('NEC','M#1',[43,50,55,65,75,86,98],500,'24/7');
+displays('NEC','P#5',[43,49,55],700,'24/7');
+
+function projectors(brand, resolution, models) {
+  for (const [model, lumens] of Object.entries(models)) {
+    installGear('Projectors',brand,model,'Laser projector',resolution,{lumens},
+      {transports:['HDMI'],rackUnits:0});
+  }
+}
+projectors('Epson','WUXGA',{
+  'PowerLite L520U':5200,'PowerLite L530U':5200,'PowerLite L630U':6200,
+  'PowerLite L630SU':6200,'PowerLite L730U':7000,'PowerLite L735U':7000,
+  'PowerLite L210U':4500
+});
+projectors('Epson','WUXGA with 4K enhancement',{
+  'EB-PU1006W':6000,'EB-PU1007W':7000,'EB-PU1008W':8500,'EB-PU2010B':10000,
+  'EB-PU2010W':10000,'EB-PU2113W':13000,'EB-PU2116W':16000,'EB-PU2120W':20000,
+  'EB-PU2213B':13000,'EB-PU2216B':16000,'EB-PU2220B':20000
+});
+projectors('Panasonic','WUXGA',{
+  'PT-VMZ51':5200,'PT-VMZ61':6200,'PT-VMZ71':7000,'PT-VMZ50':5000,'PT-VMZ60':6000,
+  'PT-RZ690':6000,'PT-RZ790':7000,'PT-RZ890':8000,'PT-RZ990':9400
+});
+projectors('Sony','WUXGA',{
+  'VPL-PHZ50':5000,'VPL-PHZ60':6000,'VPL-PHZ51':5300,'VPL-PHZ61':6400,
+  'VPL-FHZ80':6000,'VPL-FHZ85':7300,'VPL-FHZ91':9000,'VPL-FHZ101':10000,'VPL-FHZ131':13000
+});
+
+// Distances are maximum link lengths. Resolution, cable grade and paired endpoints matter.
+function links(brand, connection, kind, distanceM, models) {
+  for (const model of models.split('|')) {
+    installGear('Video Extenders',brand,model,kind,connection,{distanceM},
+      {transports:connection === 'HDBaseT' ? ['HDMI','HDBaseT'] : ['HDMI']});
+  }
+}
+for (const [suffix, meters] of [['230',70],['330',100]]) {
+  links('Extron','DTP','Transmitter',meters,'DTP HDMI 4K '+suffix+' Tx');
+  links('Extron','DTP','Receiver',meters,'DTP HDMI 4K '+suffix+' Rx');
+  links('Extron','DTP','Transmitter',meters,'DTP T HWP 4K '+suffix+' D|DTP T UWP 4K '+suffix+' D');
+}
+links('Extron','DTP2','Transmitter',100,'DTP2 T 211|DTP2 T 212 D');
+links('Extron','DTP2','Receiver',100,'DTP2 R 212');
+links('Atlona','HDBaseT','Transmitter',100,'AT-UHD-EX-100CE-TX|AT-OME-EX-TX|AT-OME-EX-TX-WP|AT-OME-ST31A|AT-OME-SW21-TX-WPC|AT-OME-MS42');
+links('Atlona','HDBaseT','Receiver',100,'AT-UHD-EX-100CE-RX|AT-OME-EX-RX|AT-OME-RX21|AT-OME-SR21|AT-OME-SR21A');
+links('Atlona','HDBaseT','Kit',100,'AT-UHD-EX-100CE-KIT|AT-OME-EX-KIT|AT-OME-EX-WP-KIT|AT-HDR-EX-100CEA-KIT');
+links('Atlona','HDBaseT','Kit',70,'AT-UHD-EX-70-KIT|AT-UHD-EX-70C-KIT|AT-HDR-EX-70C-KIT');
+links('Kramer','HDBaseT','Transmitter',null,'TP-580T|TP-580TXR|TP-590TXR');
+links('Kramer','HDBaseT','Receiver',null,'TP-580R|TP-580RXR|TP-590RXR');
+links('Kramer','HDBaseT','Transmitter',null,'TP-780T|TP-780TXR');
+links('Kramer','HDBaseT','Receiver',null,'TP-780R|TP-780RXR');
+links('ATEN','HDBaseT','Kit',100,'VE812|VE813A|VE814A');
+links('ATEN','HDMI over Cat','Kit',60,'VE800A|VE810');
+links('ATEN','HDMI over Cat','Kit',40,'VE803');
+links('ATEN','Optical fiber','Kit',600,'VE882');
+links('ATEN','Optical fiber','Kit',20000,'VE892');
+links('AVPro Edge','HDBaseT','Kit',100,'AC-EX100-444-KIT');
+links('AVPro Edge','HDBaseT','Kit',70,'AC-EX70-444-KIT|AC-EX70-UHD-KIT');
+
+links('ATEN','HDBaseT','Kit',70,'VE801|VE802|VE1830');
+links('ATEN','HDBaseT','Receiver',100,'VE816R');
+links('ATEN','HDBaseT','Transmitter',null,'VE1801EUT|VE1801UST|VE2812AT|VE2812AUST|VE3912T');
+links('ATEN','HDBaseT','Receiver',null,'VE2812R|VE1812R');
+links('ATEN','HDBaseT','Transmitter',null,'VE1812T');
+
+// APC rack heights and PDU outlet counts from netbox-community/devicetype-library/device-types/APC.
+// VA is apparent power, not usable watts. Do not infer runtime or regional mains compatibility.
+const rackPower = [
+  ['AP7900B', 1, 8],
+  ['AP7901B', 1, 8],
+  ['AP7902', 2, 16],
+  ['AP7911', 2, 16],
+  ['AP7920', 1, 8],
+  ['AP7921', 1, 8],
+  ['AP7921B', 1, 8],
+  ['AP7922B', 2, 16],
+  ['AP7930', 0, 24],
+  ['AP7941', 0, 24],
+  ['AP7950B', 0, 16],
+  ['AP7951', 0, 24],
+  ['AP7953', 0, 24],
+  ['AP7954', 0, 24],
+  ['AP8932', 0, 24],
+  ['AP8941', 0, 24],
+  ['AP8953', 0, 24],
+  ['AP8958', 0, 8],
+  ['AP8959', 0, 24],
+  ['AP8959EU3', 0, 24],
+  ['AP8959NA3', 0, 24],
+  ['AP8965', 0, 24],
+  ['AP9559', 1, 12],
+  ['AP9560', 1, 10],
+  ['AP9562', 1, 10],
+  ['AP9563', 1, 10],
+  ['AP9564', 1, 10],
+  ['AP9565', 1, 12],
+  ['AP9566', 1, 12],
+  ['AP9567', 0, 14],
+  ['AP9568', 0, 15],
+  ['AP9570', 1, 4],
+  ['AP9571A', 1, 10],
+  ['AP9572', 0, 15],
+  ['SMT1000RMI2UC', 2, 1000],
+  ['SMT1200RMJ1U', 1, 1200],
+  ['SMT1500RM2U', 2, 1500],
+  ['SMT1500RM2UC', 2, 1500],
+  ['SMT1500RMI1U', 1, 1500],
+  ['SMT1500RMI2U', 2, 1500],
+  ['SMT1500RMI2UC', 2, 1500],
+  ['SMT1500RMI2UNC', 2, 1500],
+  ['SMT2200RM2U', 2, 2200],
+  ['SMT2200RM2UNC', 2, 2200],
+  ['SMT2200RMI2U', 2, 2200],
+  ['SMT2200RMI2UNC', 2, 2200],
+  ['SMT3000RM2U', 2, 3000],
+  ['SMT3000RM2UC', 2, 3000],
+  ['SMT3000RMI2U', 2, 3000],
+  ['SMT3000RMI2UC', 2, 3000],
+  ['SMT3000RMI2UNC', 2, 3000],
+  ['SMT750RMI2U', 2, 750],
+  ['SMX1500RM2UNC', 2, 1500],
+  ['SMX1500RMI2U', 2, 1500],
+  ['SMX3000RMHV2UNC', 2, 3000],
+  ['SMX3000RMLV2U', 2, 3000],
+  ['SRT1500RMXLI-NC', 2, 1500],
+  ['SRT2200RMXLI-NC', 2, 2200],
+  ['SRT2200RMXLI', 2, 2200],
+  ['SRT3000RMXLI', 2, 3000],
+  ['SRT3000RMXLT', 2, 3000],
+  ['SRT5KRMXLI', 3, 5000],
+  ['SRT5KRMXLT-IEC', 3, 5000],
+  ['SRT5KRMXLT', 3, 5000],
+  ['SRT5KRMXLW-HW', 3, 5000],
+  ['SRT6KRMXLI', 4, 6000],
+  ['SRT8KRMXLT', 6, 8000],
+];
+for (const [sku, rackUnits, rating] of rackPower) {
+  const pdu = sku.startsWith('AP');
+  const kind = pdu ? 'Rack PDU' : 'UPS';
+  const mode = pdu ? (sku.startsWith('AP95') ? 'Basic' : 'Switched')
+    : sku.startsWith('SRT') ? 'Online double conversion' : 'Line interactive';
+  installGear('Power Management','APC',sku,kind,mode,pdu ? {outlets:rating} : {capacityVA:rating},{
+    rackUnits, formLabel:rackUnits ? rackUnits+'RU rack' : 'Vertical 0RU',
+    formFactor:rackUnits >= 3 ? '3RU_PLUS' : rackUnits+'RU',
+    manufacturerUrl:'https://www.apc.com/us/en/product/'+sku+'/'
+  });
+}
+
+for (const [kind, models] of [
+  ['Power conditioner','M-8x2|M-8Lx|M-8Dx|PL-8C|PL-PLUS C|PL-PLUS DMC|PL-PRO C|PL-PRO DMC'],
+  ['Power sequencer','M-8S|CN-1800S|CN-2400S|PS-8R II'],
+  ['Voltage regulator','P-1800 AR|P-2400 AR']
+]) {
+  for (const model of models.split('|')) {
+    installGear('Power Management','Furman',model,kind,'AC power',{}, {rackUnits:1,formLabel:'1RU rack',formFactor:'1RU'});
+  }
+}
+
+for (const [ids,kind,link] of [
+  ['ext-110','Transmitter','DTP3'], ['ext-111','Receiver','DTP3'],
+  ['ext-112','Transmitter','DTP2'], ['ext-113','Receiver','DTP2'],
+  ['cre-76 cre-77 cre-78','Transmitter','DigitalMedia'],
+  ['cre-79 cre-80 cre-81','Receiver','DigitalMedia'],
+  ['cre-86 cre-88 cre-90 cre-91','Transmitter','HDBaseT'],
+  ['cre-87 cre-89 cre-92','Receiver','HDBaseT']
+]) regroup(ids,'Video Extenders',kind,link);
+
 for (const item of AV_EQUIPMENT_DB) {
   if (item.id === 'cre-73') Object.assign(item.specialties, {medium:'Copper', distanceM:100});
   item.verifiedOn ??= null;
   item.lifecycle ??= 'Unknown';
   item.datasheet ??= null;
-  if (sources[item.manufacturer]) item.manufacturerUrl = 'https://' + sources[item.manufacturer] + '/';
+  if (sources[item.manufacturer]) item.manufacturerUrl ??= 'https://' + sources[item.manufacturer] + '/';
 }

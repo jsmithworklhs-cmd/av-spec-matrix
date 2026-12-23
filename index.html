@@ -187,6 +187,9 @@
             <option value="Control Processors">Control Processors &amp; Automation</option>
             <option value="Wireless Presentation">Wireless Presentation &amp; BYOM</option>
             <option value="Commercial Displays">Commercial Displays &amp; Signage</option>
+            <option value="Projectors">Projectors</option>
+            <option value="Video Extenders">HDMI &amp; HDBaseT Extenders</option>
+            <option value="Power Management">Power Management &amp; UPS</option>
           </select>
         </div>
 
@@ -837,6 +840,7 @@
           key: 'minInches', label: 'Minimum Screen Diagonal',
           options: [
             { value: '0', text: 'Any Display Size' },
+            ...[43,50,55,65].map(n => ({value:String(n), text:n+' inches or larger'})),
             { value: '75', text: '75" or Larger' },
             { value: '85', text: '85" or Larger' }
           ]
@@ -845,6 +849,7 @@
           key: 'dutyCycle', label: 'Rated Duty Cycle',
           options: [
             { value: 'ALL', text: 'Any Duty Cycle' },
+            { value:'16/7', text:'16/7' }, { value:'18/7', text:'18/7' },
             { value: '24/7', text: '24/7 Continuous Operation' }
           ]
         }
@@ -852,10 +857,15 @@
     };
 
     // Build selection lists from the catalog so new kinds appear automatically.
-    const roomCategories = ['Speakers','Microphones','USB Extension & Switching','Conferencing'];
+    const roomCategories = ['Speakers','Microphones','USB Extension & Switching','Conferencing','Projectors','Video Extenders','Power Management'];
     for (const category of roomCategories) {
       const group = AV_EQUIPMENT_DB.filter(i => i.category === category);
       const fields = {kind:'Equipment type', connection:category === 'Speakers' ? 'Speaker line' : 'Connection / mode'};
+      if (category === 'Projectors') {
+        delete fields.kind;
+        fields.connection = 'Image format';
+      }
+      if (category === 'Video Extenders') fields.connection = 'Link family';
       if (category.startsWith('USB')) fields.medium = 'Extension medium';
       CATEGORY_DYNAMIC_CONFIG[category] = Object.entries(fields).map(([key,label]) => {
         const choices = [...new Set(group.map(i => i.specialties[key]).filter(Boolean))].sort();
@@ -866,6 +876,16 @@
           ({value:String(n),text:n ? n + ' m or more' : 'Any distance'}))
       });
     }
+
+    function minimumFilter(category, key, label, units, options) {
+      CATEGORY_DYNAMIC_CONFIG[category].push({key,label,options:[{value:'0',text:'Any'},
+        ...options.map(n => ({value:String(n),text:n+' '+units+' or more'}))]});
+    }
+    minimumFilter('Commercial Displays','brightnessNits','Minimum brightness','nits',[350,500,700]);
+    minimumFilter('Projectors','lumens','Minimum light output','lm',[5000,6000,7000,10000,15000,20000]);
+    minimumFilter('Video Extenders','minDistance','Maximum rated reach','m',[40,70,100,500]);
+    minimumFilter('Power Management','capacityVA','UPS capacity','VA',[750,1000,1500,2200,3000,5000]);
+    minimumFilter('Power Management','outlets','PDU outlets','outlets',[4,8,12,16,24]);
 
     function renderDynamicCategoryBar() {
       if (!els.dynamicCategoryBar || !els.dynamicCategoryControls || !els.dynamicBarTitle) return;
@@ -931,6 +951,7 @@
     }));
 
     const categories = {
+      projector:'Projectors', projectors:'Projectors', display:'Commercial Displays', displays:'Commercial Displays',
       speaker:'Speakers', speakers:'Speakers', mic:'Microphones', mics:'Microphones',
       microphone:'Microphones', microphones:'Microphones', conferencing:'Conferencing',
       dsp: 'DSPs', dsps: 'DSPs', ptz: 'PTZ Cameras', matrix: 'Matrix Switchers',
@@ -944,7 +965,7 @@
       if (whole && searchIndex.some(r => r.model === whole)) {
         return [{label: query, raw: query, score: r => r.model === whole ? 100 : 0}];
       }
-      const pattern = /\b(\d+)\+?\s*[- ]?(m(?:eters?|etres?)?|aec(?: channels?)?|(?:hdmi\s*)?(?:inputs?|outputs?)|x(?:\s+optical)?\s+zoom|ports?|g(?:be|bps)?\s+uplinks?|inches?|w(?:atts?)?)\b|(?:managed|network)\s+switch\b|dual[ -]screen|video[ -]bar\b|usb[ -]?[23](?:\.\d)?\b|usb[ -]?c\b|[^\s,]+/gi;
+      const pattern = /\b(\d+)\+?\s*[- ]?(lumens?|lm|nits?|va|outlets?|m(?:eters?|etres?)?|aec(?: channels?)?|(?:hdmi\s*)?(?:inputs?|outputs?)|x(?:\s+optical)?\s+zoom|ports?|g(?:be|bps)?\s+uplinks?|inch(?:es)?|w(?:atts?)?)\b|(?:managed|network)\s+switch\b|dual[ -]screen|video[ -]bar\b|usb[ -]?[23](?:\.\d)?\b|usb[ -]?c\b|[^\s,]+/gi;
       for (const [raw, number, unit] of query.matchAll(pattern)) {
         const key = compact(raw);
         const requireMatch = (label, test) => terms.push({raw, label, score: r => test(r.item) ? 1 : 0});
@@ -952,6 +973,10 @@
           const n = Number(number);
           const u = compact(unit);
           const [name, read] =
+            u.startsWith('l') ? ['lumens', i => i.specialties?.lumens] :
+            u.startsWith('nit') ? ['nits', i => i.specialties?.brightnessNits] :
+            u === 'va' ? ['VA', i => i.specialties?.capacityVA] :
+            u.startsWith('outlet') ? ['outlets', i => i.specialties?.outlets] :
             u.startsWith('m') ? ['m reach', i => i.specialties?.distanceM] :
             u.startsWith('aec') ? ['AEC channels', i => i.specialties?.aecChannels] :
             u.includes('input') ? ['HDMI inputs', i => i.hdmiIn] :
@@ -975,8 +1000,10 @@
           const version = raw.slice(3).replace(/^[ -]/, '');
           requireMatch('USB ' + version, i => i.specialties?.connection?.startsWith('USB ' + version)
             || (version === '3' && i.usbKvm.includes('USB_3')));
+        } else if (key === 'ups' || key === 'pdu') {
+          requireMatch(key.toUpperCase(), i => i.specialties?.kind === (key === 'ups' ? 'UPS' : 'Rack PDU'));
         } else if (key === 'extender' || key === 'extenders') {
-          requireMatch('Extender', i => i.specialties?.kind === 'Extender' || /extender/i.test(i.summary));
+          requireMatch('Extender', i => i.category === 'Video Extenders' || i.specialties?.kind === 'Extender' || /extender/i.test(i.summary));
         } else if (key === 'videobar') {
           requireMatch('Video bar', i => i.specialties?.kind === 'Video bar');
         } else if (key === 'dante') {
@@ -1032,6 +1059,7 @@
         for (const [key, val] of Object.entries(dyn)) {
           if (!val || val === 'ALL' || val === '0') continue;
           if (['kind','connection','medium'].includes(key) && spec[key] !== val) return false;
+          if (['lumens','brightnessNits','capacityVA','outlets'].includes(key) && !(spec[key] >= Number(val))) return false;
           if (key === 'minDistance' && !(spec.distanceM >= Number(val))) return false;
           if (key === 'series' && !item.model.startsWith(val + '-')) return false;
           if (['media','poe','portGbps'].includes(key) && String(item[key]) !== val) return false;
@@ -1107,6 +1135,7 @@
     }
 
     function generateChassisSvg(item) {
+      if (item.installation) return `<div class="rounded-xl bg-slate-900 p-3 text-sm font-semibold text-sky-300">${item.summary}</div>`;
       if (item.specialties?.kind) {
         const {kind,connection,medium,distanceM} = item.specialties;
         return `<div class="rounded-xl bg-slate-900 p-3 text-sm font-semibold text-sky-300">${kind}
@@ -1179,6 +1208,7 @@
 
     const specNames = {
       kind:'Equipment type', connection:'Connection / mode', medium:'Medium', distanceM:'Reach (m)',
+      lumens:'Light output (lm)', capacityVA:'UPS capacity (VA)', outlets:'PDU outlets',
       category:'Category', hdmiIn:'HDMI inputs', hdmiOut:'HDMI outputs', resolutionTier:'Video tier',
       transports:'Interfaces', usbKvm:'USB / KVM', audioProtocols:'Audio protocols', physicalAudio:'Audio I/O',
       control:'Control', power:'Power options', formFactor:'Format', rackUnits:'Rack units',
@@ -1226,7 +1256,7 @@
       const minimum = score(base) * 0.4;
       return AV_EQUIPMENT_DB.filter(item => {
         if (item.category !== base.category || item.manufacturer === base.manufacturer) return false;
-        if (base.specialties?.kind && item.specialties?.kind !== base.specialties.kind) return false;
+        if (base.category !== 'Commercial Displays' && base.specialties?.kind && item.specialties?.kind !== base.specialties.kind) return false;
         if (['Speakers','Conferencing'].includes(base.category) && base.specialties.connection !== item.specialties.connection) return false;
         if (base.category !== 'AVoIP') return true;
         const role = item.specialties.avoipRole;
@@ -1387,7 +1417,7 @@
                     <h3 class="text-base font-bold text-white leading-snug">${item.model}</h3>
                     ${evidence(item)}
                   </div>
-                  <span class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-900 text-amber-300 border border-slate-700">${item.rackUnits == null ? "Unverified" : item.rackUnits > 0 ? item.rackUnits + 'RU' : 'Surface/Mount'}</span>
+                  <span class="shrink-0 px-2 py-0.5 rounded-md text-[10px] font-mono bg-slate-900 text-amber-300 border border-slate-700">${item.installation && item.rackUnits === 0 ? '0 RU' : item.rackUnits == null ? "Unverified" : item.rackUnits > 0 ? item.rackUnits + 'RU' : 'Surface/Mount'}</span>
                 </div>
 
                 ${generateChassisSvg(item)}
@@ -1413,10 +1443,10 @@
                 </div>
 
                 `}
-                <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">${item.id.startsWith('room-') ? 'Confirm specifications and availability with the manufacturer.' : item.accessPorts ? item.sku + ' · ' + item.media + ' managed switch' : item.summary}</p>
+                <p class="text-xs text-slate-400 line-clamp-2 leading-relaxed">${item.installation ? item.installation : item.id.startsWith('room-') ? 'Confirm specifications and availability with the manufacturer.' : item.accessPorts ? item.sku + ' · ' + item.media + ' managed switch' : item.summary}</p>
 
                 <div class="text-[11px] text-emerald-300/90 bg-emerald-950/30 border border-emerald-800/40 rounded-lg px-2.5 py-1.5">
-                  <span class="font-semibold">${item.specialties?.kind ? 'Connection' : item.accessPorts ? 'Power' : 'Audio'}:</span> ${item.specialties?.connection || item.audioSummary}
+                  <span class="font-semibold">${item.installation ? 'Status' : item.specialties?.kind ? 'Connection' : item.accessPorts ? 'Power' : 'Audio'}:</span> ${item.installation ? (item.verifiedOn || "Specs unverified") : item.specialties?.connection || item.audioSummary}
                 </div>
 
                 <div class="flex flex-wrap gap-1.5">
@@ -1714,26 +1744,29 @@
         showToast('BOM is empty');
         return;
       }
-      const rows = [['Qty', 'Manufacturer', 'Model', 'Category', 'HDMI In', 'HDMI Out', 'Resolution / Type', 'Audio / Connection', 'Form Factor', 'Power', 'Medium', 'Reach (m)', 'Verified on', 'Lifecycle']];
+      const rows = [['Qty', 'Manufacturer', 'Model', 'Category', 'HDMI In', 'HDMI Out', 'Resolution / Type', 'Audio / Connection', 'Form Factor', 'Power', 'Medium', 'Reach (m)', 'Verified on', 'Lifecycle', 'Screen (in)', 'Brightness (nits)', 'Lumens', 'UPS (VA)', 'PDU outlets', 'Rack units']];
       state.bom.forEach(entry => {
         const item = AV_EQUIPMENT_DB.find(i => i.id === entry.id);
         if (item) {
           rows.push([
             entry.qty,
-            `"${item.manufacturer}"`,
-            `"${item.model}"`,
-            `"${item.category}"`,
+            item.manufacturer,
+            item.model,
+            item.category,
             item.hdmiIn,
             item.hdmiOut,
-            `"${item.resolutionLabel}"`,
-            `"${item.audioSummary}"`,
-            `"${item.formLabel}"`,
-            `"${item.powerLabel}"`,
-            item.specialties?.medium, item.specialties?.distanceM, item.verifiedOn, item.lifecycle
+            item.resolutionLabel,
+            item.audioSummary,
+            item.formLabel,
+            item.powerLabel,
+            item.specialties?.medium, item.specialties?.distanceM, item.verifiedOn, item.lifecycle,
+            item.specialties?.screenInches, item.specialties?.brightnessNits, item.specialties?.lumens,
+            item.specialties?.capacityVA, item.specialties?.outlets, item.rackUnits
           ]);
         }
       });
-      const csvContent = rows.map(r => r.join(',')).join('\n');
+      const csvField = value => '"' + String(value ?? '').replaceAll('"', '""') + '"';
+      const csvContent = rows.map(r => r.map(csvField).join(',')).join('\r\n');
       const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
